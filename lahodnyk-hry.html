@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лагодник гри «Скелети Турнір»</title>
+<style>
+  body{margin:0;padding:20px 16px;background:#0a0b12;color:#eaf2ff;font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;}
+  h1{font-size:20px;color:#f2c14e;margin:0 0 10px;}
+  p{margin:0 0 12px;color:#c9cfe0;}
+  input{display:block;width:100%;padding:14px;border:1px dashed #f2c14e;border-radius:12px;background:#12131c;color:#eaf2ff;font-size:15px;}
+  #m{margin-top:14px;color:#f2c14e;}
+</style>
+</head>
+<body>
+<h1>Лагодник гри «Скелети Турнір»</h1>
+<p>1) У грі натисніть «⬇» (збереження файлу) — файл ляже в «Завантаження».<br>2) Оберіть його нижче — лагодник віддасть виправлену копію.</p>
+<input type="file" id="f" accept=".html,.htm,text/html">
+<p id="m"></p>
+<script>
+document.getElementById('f').onchange = function(e){
+  var file = e.target.files[0], m = document.getElementById('m');
+  if(!file) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var d = new DOMParser().parseFromString(r.result, 'text/html');
+      var keep = [];
+      d.querySelectorAll('script').forEach(function(s){
+        var t = s.textContent || '';
+        if(s.getAttribute('src') || s.type === 'module' || t.indexOf('BROADCAST_CHANNEL_NAME') > -1){ s.remove(); }
+        else if(s.parentNode === d.head){ keep.push(s); }
+      });
+      keep.forEach(function(s){ d.body.appendChild(s); });
+      d.querySelectorAll('link[href*="teraboxcdn"],img[src*="facebook.com"],img[src*="linkedin.com"],img[src*="pinterest.com"]').forEach(function(x){ x.remove(); });
+      d.querySelectorAll('*').forEach(function(x){
+        x.removeAttribute('ql-editable-ka27gn4');
+        x.removeAttribute('data-id');
+        x.removeAttribute('data-v-app');
+      });
+      d.body.removeAttribute('style');
+      var src = '<!DOCTYPE html>\n' + d.documentElement.outerHTML;
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([src], {type:'text/html;charset=utf-8'}));
+      a.download = 'skelety-turnir.html';
+      document.body.appendChild(a); a.click(); a.remove();
+      m.textContent = 'Готово: «skelety-turnir.html» (' + Math.round(src.length/1024) + ' КБ) — відкрийте його в Chrome.';
+    }catch(err){
+      m.textContent = 'Не вдалося обробити файл: ' + err.message;
+    }
+  };
+  r.readAsText(file);
+};
+</script>
+</body>
+</html>
