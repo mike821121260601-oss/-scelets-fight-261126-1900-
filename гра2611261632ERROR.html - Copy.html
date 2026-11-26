@@ -1,0 +1,2794 @@
+<!-- Гра «Скелети Турнір» — код звичайним текстом.
+     Щоб грати: збережіть цей файл з розширенням .html замість .txt
+     і відкрийте у браузері Chrome. Переклад сторінки вимкніть. -->
+<!DOCTYPE html>
+<html lang="uk" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- гра не працює в перекладеній копії сторінки: забороняємо автопереклад -->
+<meta name="google" content="notranslate">
+<meta http-equiv="Content-Language" content="uk">
+<meta name="theme-color" content="#07070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Скелети Турнір — Turtles Tournament</title>
+<style>
+  :root{
+    --vh:1vh;--vw:1vw;
+    --asz:1;--gripH:0px;
+    --bg:#07070c;
+    --panel:#12131c;
+    --panel2:#1b1d2a;
+    --line:#2c2f42;
+    --gold:#f2c14e;
+    --p1:#49b6ff;
+    --p2:#ff5a5a;
+    --txt:#e8eaf2;
+    --dim:#8a90a8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;min-height:100%;background:var(--bg);color:var(--txt);
+    font-family:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;}
+  /* buttons react on the first touch, no double-tap delay */
+  .cbtn,.mbtn,.opt,.chip,#asz,.qbtn{touch-action:manipulation;}
+  html,body{touch-action:manipulation;}
+
+  /* ---- запасний рядок кнопок унизу: тут панель чату не заважає ---- */
+  /* рядок стоїть вище системних кнопок Android (◁ ○ □) — там дотики забирає система.
+     --qres = запас знизу: запасний рядок + системна зона; кнопки бійців закінчуються вище */
+  :root{--qres:calc(118px + env(safe-area-inset-bottom, 0px));}
+  #quick{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom, 0px));z-index:26;
+    display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:nowrap;pointer-events:none;padding:0 6px;overflow-x:auto;}
+  #quick .qbtn{pointer-events:auto;font:700 15px/1 'Trebuchet MS',sans-serif;min-width:40px;height:37px;padding:0 10px;
+    border-radius:11px;border:1px solid var(--line);background:rgba(21,23,34,.78);color:var(--txt);cursor:pointer;
+    box-shadow:0 2px 0 #0b0c14,0 3px 12px rgba(0,0,0,.5);display:inline-flex;align-items:center;justify-content:center;
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:transform .07s,filter .12s;}
+  #quick .qbtn:hover{filter:brightness(1.25);}
+  #quick .qbtn:active{transform:translateY(2px);box-shadow:0 0 0 #0b0c14;}
+  #quick .qbtn.lay.on{background:linear-gradient(180deg,#3a4d2f,#1f2b18);border-color:#5c7a45;}
+  @media (max-width:395px){
+    #quick{gap:5px;}
+    #quick .qbtn{min-width:32px;height:33px;padding:0 6px;font-size:13px;border-radius:10px;}
+  }
+  html.land #quick,html.sq #quick,html.qhide #quick,html.menuopen #quick{display:none;}
+  .cbtn.lay{display:inline-flex;align-items:center;}
+  .cbtn.lay.on{background:linear-gradient(180deg,#3a4d2f,#1f2b18);border-color:#5c7a45;}
+  #app{position:fixed;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;height:auto;max-width:1180px;margin:0 auto;
+       background:radial-gradient(ellipse 80% 55% at 50% 50%, #12111d 0%, #07070c 78%);}
+  /* if a screen is so small that something would be cut off, the whole game can be
+     pulled (dragged) up and down instead of hiding buttons */
+  html.canscroll #app{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+
+  /* ---------- STAGE ---------- */
+  #stage{position:relative;flex:0 0 auto;width:min(100%, calc(64vh * 1.7778));aspect-ratio:960/540;
+         margin:0 auto;background:#000;max-width:100%;}
+  #cv{display:block;width:100%;height:100%;}
+  .corner{position:fixed;top:calc(7px + var(--safeTop,0px));left:0;right:0;display:flex;gap:9px 8px;z-index:20;flex-wrap:wrap;
+          align-items:center;justify-content:center;padding:0 6px;pointer-events:none;}
+  .corner > *{pointer-events:auto;}
+  .cbtn{
+    font:700 15px/1 'Trebuchet MS',sans-serif;
+    padding:11px 13px;border-radius:11px;border:1px solid var(--line);
+    background:linear-gradient(180deg,#232637,#161824);color:var(--txt);
+    cursor:pointer;white-space:nowrap;letter-spacing:.2px;
+    box-shadow:0 2px 0 #0b0c14, 0 3px 10px rgba(0,0,0,.5);
+    transition:transform .07s, filter .12s;
+  }
+  .cbtn:hover{filter:brightness(1.25);}
+  .cbtn:active{transform:translateY(2px);box-shadow:0 0 0 #0b0c14;}
+  .cbtn.on{background:linear-gradient(180deg,#3a4d2f,#1f2b18);border-color:#5c7a45;}
+  .cbtn.pause{background:linear-gradient(180deg,#4a2330,#2a1219);border-color:#7a3a4a;}
+
+  /* ---- three screen buttons: ▭ Ландшафт / ▯ Портрет / 🔄 Авто ---- */
+  .cbtn.lay{padding-left:11px;padding-right:11px;}
+  .cbtn.lay .lbl{white-space:nowrap;}
+  .switch .seg .txt{white-space:nowrap;}
+
+  /* ============ PORTRAIT: arena centred, controls stacked at the bottom ============ */
+  html:not(.land) #app{padding-top:calc(var(--topH,58px) + var(--safeTop,0px));}
+  html:not(.land) #stage{
+    /* fight window = 1/5 of the screen height (16:9 kept so the fighters are not squashed) */
+    --sh2: calc(max(56px, min(calc(var(--vh) * 13.3), calc(var(--vw) * 56.25))) * var(--asz,1));
+    width: calc(var(--sh2) * 1.77778);
+    height: var(--sh2);
+    aspect-ratio:auto;
+    margin:0 auto;
+  }
+  html:not(.land) #pad{
+    flex:0 1 auto;min-height:0;max-height:62vh;
+    flex-direction:column;align-items:stretch;justify-content:flex-start;
+    width:100%;max-width:none;gap:6px;padding:4px 8px calc(6px + env(safe-area-inset-bottom,0px));overflow:auto;
+  }
+  html:not(.land) .pside{
+    flex:0 0 auto;width:100%;max-width:none;
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;
+  }
+  /* let the two button blocks fill the area under the arena — same size for every key,
+     no stretching, no empty bands */
+  /* ---- two players on one phone: the blocks sit SIDE BY SIDE ----
+     player 2 on the LEFT, player 1 on the RIGHT, and about 1/4 of the screen
+     width of empty space between them, so the two players' fingers never meet.
+     The keys fill the whole strip under the fight window — no empty bands. */
+  html:not(.land):not(.sq) #pad{
+    flex:1 1 auto;min-height:0;max-height:none;width:100%;overflow:visible;
+    flex-direction:row;flex-wrap:nowrap;align-items:stretch;justify-content:center;
+    gap:8px;padding:6px 8px var(--qres);
+  }
+  html:not(.land):not(.sq) .pside{
+    flex:1 1 0;min-width:0;max-width:none;align-self:start;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:auto repeat(7,minmax(0,auto));
+    gap:5px;padding:6px;align-content:start;
+  }
+  html:not(.land):not(.sq) .pside.p2{order:1;}
+  html:not(.land):not(.sq) #takeover{order:0;}
+  html:not(.land):not(.sq) .padsep{order:2;}
+  html:not(.land):not(.sq) .pside.p1{order:3;}
+  html.land .pside.p2{order:1;}
+  html.land #takeover{order:0;}
+  html.land .padsep{order:2;}
+  html.land .pside.p1{order:3;}
+  /* the toolbar of the host app is thinner when the phone lies sideways */
+  html.land .corner{top:calc(7px + var(--safeTop,0px)*.5);}
+  /* each key is about 1/8 of the screen wide and always big enough for a finger */
+  html:not(.land):not(.sq) .mbtn{
+    min-height:var(--kmin, clamp(30px,5.4vh,66px));
+    font-size:clamp(8px,1.05vh,12px);line-height:1.05;padding:3px 1px;border-radius:9px;
+  }
+  /* a side that the computer plays is shown greyed out */
+  .pside.isCPU{opacity:.55;filter:grayscale(.35);}
+  html:not(.land) .plabel{font-size:clamp(9px,1.0vh,12px);letter-spacing:1.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  /* ---- a real air gap between the two players' button blocks,
+     so two people holding the phone do not hit each other's fingers ---- */
+  .padsep{display:none;flex:0 0 auto;align-items:center;justify-content:center;}
+  html:not(.land):not(.sq) .padsep{display:flex;flex:0 0 clamp(30px, 24%, 240px);width:clamp(30px, 24%, 240px);height:auto;align-self:stretch;flex-direction:column;}
+  html.land .padsep{display:flex;width:14px;align-self:stretch;flex-direction:column;order:2;}
+  html.land .pside.p2{order:1;}
+  html.land .pside.p1{order:3;}
+  .padsep i{background:rgba(242,193,78,.38);border-radius:3px;box-shadow:0 0 8px rgba(242,193,78,.22);}
+  html:not(.land):not(.sq) .padsep i{display:block;width:2px;height:70%;}
+  html.land .padsep i{display:block;width:2px;height:70%;}
+  html.bots .padsep{display:none;}
+  /* the “take the controls” strip must stay on the screen in every layout */
+  html.bots.sq #takeover{order:-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:7px 10px;}
+  html.bots.sq #takeover .sub,html.bots.sq #takeover .rules{display:none;}
+  html.bots.sq #takeover .big{font-size:12.5px;line-height:1.2;}
+  html.bots.sq #takeover button{padding:8px 12px;font-size:12px;}
+
+  /* short message in the middle of the screen (orientation / full screen) */
+  #flash{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;pointer-events:none;
+    background:rgba(12,12,20,.94);border:1px solid var(--gold);color:#ffe6a3;border-radius:12px;
+    padding:10px 16px;font:600 13px/1.35 'Trebuchet MS',sans-serif;max-width:80%;text-align:center;
+    opacity:0;transition:opacity .25s;}
+  #flash.on{opacity:1;}
+
+  /* ---- grip under the arena: drag it to resize the fight window ----
+     a smaller fight window = a wider strip for the players' fingers */
+  #asz{display:none;flex:0 0 auto;align-items:center;justify-content:center;margin:4px auto 2px;
+    width:min(64%,330px);height:20px;border-radius:999px;border:1px dashed rgba(242,193,78,.5);
+    background:rgba(24,22,14,.8);color:#d8c07a;font:600 11px/1 'Trebuchet MS',sans-serif;gap:6px;
+    touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;}
+  html:not(.land):not(.sq) #asz{display:flex;}
+  #asz.on{background:rgba(62,52,20,.96);border-color:var(--gold);color:#ffe6a3;}
+  #asz b{font-size:13px;letter-spacing:1px;}
+  html:not(.land):not(.sq){--gripH:26px;}
+  html:not(.land) .mbtn{
+    /* 65% of the old height — the player button blocks are shorter now */
+    font-size:clamp(9px,1.15vh,13px);line-height:1.08;
+    min-height:clamp(23px,3.85vh,68px);
+    padding:3px 2px;border-radius:9px;overflow:hidden;
+    word-break:break-word;hyphens:auto;-webkit-hyphens:auto;
+  }
+
+  /* with no player buttons on screen (robot vs robot) let the panel use the free space */
+  html:not(.land):not(.sq) #takeover{flex:1 1 auto;min-height:0;}
+
+  /* robot vs robot: both button blocks stay visible (greyed out) and the panel
+     becomes one compact floating strip above them */
+  html.bots:not(.land):not(.sq) #pad{flex:1 1 auto;max-height:none;justify-content:center;gap:8px;position:relative;padding-top:52px;}
+  html.bots:not(.land):not(.sq) #takeover{
+    position:absolute;top:4px;left:8px;right:8px;order:-1;height:42px;overflow:hidden;
+    flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;
+    gap:6px 12px;padding:4px 8px;
+  }
+  html.bots:not(.land):not(.sq) #takeover .sub{display:none;}
+  html.bots:not(.land):not(.sq) #takeover .rules{display:none;}
+  html.bots:not(.land):not(.sq) #takeover .big{font-size:12.5px;line-height:1.2;}
+  html.bots:not(.land):not(.sq) #takeover button{padding:8px 12px;font-size:12px;}
+  html.bots:not(.land):not(.sq) #takeover .rules{font-size:11px;line-height:1.35;padding-top:6px;max-width:100%;}
+
+  /* ---- squeezed viewer (short, wide box on a PORTRAIT phone) ----
+     keep the game VERTICAL, big and ROOMY on a tall SCROLLABLE page,
+     so every button is comfortably reachable by scrolling. */
+  html.sq{height:auto;min-height:0;overflow:auto;}
+  html.sq body{height:auto;min-height:0;overflow:visible;}
+  html.sq #app{position:relative;height:auto;min-height:0;
+    padding-top:calc(var(--topH,56px) + var(--safeTop,0px));padding-bottom:6px;}
+  html.sq #stage{position:static;}
+  html.sq .corner{position:fixed;}
+  html.sq #stage{ --sh2: min(calc(var(--vw) * 56.25), calc(var(--vh) * 70)); margin:0 auto 6px; }
+  html.sq #pad{flex:0 0 auto;max-height:none;overflow:visible;gap:8px;padding:4px 8px 6px;}
+  html.sq .pside{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto repeat(6,minmax(0,auto));align-content:start;gap:10px;padding:10px;}
+  html.sq .plabel{font-size:12px;letter-spacing:1px;padding:2px 0 7px;}
+  html.sq .mbtn{
+    min-height:44px;font-size:13px;line-height:1.1;
+    padding:6px 4px;border-radius:10px;
+  }
+  html.sq .corner{gap:8px 7px;}
+  html.sq .cbtn{font-size:15px;padding:11px 13px;border-radius:10px;}
+  html.sq #overlay{overflow:auto;align-items:flex-start;padding:calc(86px + var(--safeTop,0px)) 0 14px;}
+  html.sq .hint{display:block;}
+  html.sq #ovBox{max-height:none;width:min(94%,760px);}
+  html.sq #tip{font-size:10.5px;padding:7px 10px;width:min(97%,640px);}
+
+  /* ================= LANDSCAPE LAYOUT ================= */
+  html.land #app{max-width:none;width:100%;padding-top:calc(var(--topH,52px) + var(--safeTop,0px)*.5);
+    background:radial-gradient(ellipse 70% 90% at 50% 0%, #17131f 0%, #08080e 72%);}
+  html.land #takeover{padding:8px 18px;gap:5px;}
+  html.land #takeover .big{font-size:14px;}
+  html.land #takeover .sub{max-width:none;font-size:11px;}
+  html.land #takeover button{padding:9px 16px;font-size:12px;}
+  @media (max-height:560px){ html.land #takeover .sub{display:none;} }
+  html.land #stage{
+    --sh: max(150px, min(calc(var(--vh) * 100 - var(--topH,52px) - var(--safeTop,0px)*.5 - 126px), calc(var(--vw) * 100 / 1.77778)));
+    width: calc(var(--sh) * 1.77778);
+    height: var(--sh);
+    max-width:none;max-height:none;aspect-ratio:auto;
+    flex:0 0 auto;
+  }
+  html.land #pad{
+    flex:1 1 auto;flex-direction:row;align-items:stretch;justify-content:center;
+    width:100%;max-width:none;padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));gap:14px;overflow:hidden;
+  }
+  html.land .pside{
+    flex:1 1 0;min-width:0;height:100%;
+    grid-template-columns:repeat(7,1fr);
+    grid-template-rows:15px repeat(3,minmax(0,auto));
+    align-content:start;
+    padding:6px;gap:5px;
+  }
+  html.land .plabel{grid-column:1/-1;padding:0;font-size:10px;line-height:15px;overflow:hidden;white-space:nowrap;}
+  html.land .mbtn{font-size:10.5px;min-height:24px;padding:4px 1px;line-height:1.05;
+    overflow:hidden;word-break:break-word;hyphens:auto;}
+  html.land #takeover{flex:1 1 0;}
+
+  /* ---------- PAD ---------- */
+  #pad{flex:1 1 auto;display:flex;gap:8px;padding:8px 8px 10px;overflow:auto;align-items:flex-start;
+       justify-content:center;background:linear-gradient(180deg,#0d0e16,#07070c);
+       width:min(100%, calc(64vh * 1.7778));margin:0 auto;}
+  .pside{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px;
+    flex:0 1 470px;min-width:0;}
+  .pside.p1{border-color:#1d4a6b;}
+  .pside.p2{border-color:#6b1d1d;}
+  .plabel{grid-column:1/-1;font:700 11px/1 sans-serif;letter-spacing:1.4px;color:var(--dim);
+     text-align:center;padding:1px 0 4px;text-transform:uppercase;}
+  .plabel b{color:var(--gold);}
+  .mbtn{
+    font:600 11px/1.05 'Trebuchet MS',sans-serif;padding:9px 2px;border-radius:8px;
+    border:1px solid var(--line);background:linear-gradient(180deg,#252839,#17192a);color:var(--txt);
+    cursor:pointer;user-select:none;text-align:center;min-height:38px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 0 #0a0b12;transition:transform .05s, background .07s;
+  }
+  .mbtn:hover{background:linear-gradient(180deg,#2f3348,#1c1f33);}
+  .mbtn.hit{background:linear-gradient(180deg,#2b3a52,#1a2436);}
+  .mbtn.act{background:linear-gradient(180deg,#f2c14e,#c99a2c);color:#1a1408;transform:translateY(2px);box-shadow:0 0 0 #0a0b12;}
+  .mbtn.mv{background:linear-gradient(180deg,#2a2f45,#191d2d);border-color:#3a4060;}
+  .mbtn.sp{background:linear-gradient(180deg,#5a2f57,#331a31);border-color:#8a4a85;}
+  .mbtn.wp{background:linear-gradient(180deg,#2f4a45,#1a2b28);border-color:#3f7a70;}
+
+  #takeover{display:none;flex-direction:column;gap:8px;align-items:center;justify-content:center;
+     background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 26px;flex:0 0 auto;}
+  #takeover .big{font:800 15px/1.3 sans-serif;color:var(--gold);text-align:center;}
+  #takeover .sub{font:500 12px/1.4 sans-serif;color:var(--dim);text-align:center;max-width:280px;}
+  #takeover .rules{font:500 11.5px/1.5 sans-serif;color:var(--dim);text-align:center;max-width:330px;
+    border-top:1px solid var(--line);padding-top:9px;margin-top:4px;}
+  #takeover .rules b{color:var(--gold);}
+  #takeover button{font:700 13px/1 sans-serif;padding:11px 18px;border-radius:10px;border:1px solid #4a7ea0;
+     background:linear-gradient(180deg,#2a5f85,#173c56);color:#eaf6ff;cursor:pointer;}
+  #takeover button:hover{filter:brightness(1.2);}
+
+  /* ---------- SMALL-WINDOW NOTICE ---------- */
+  #tip{position:fixed;left:50%;top:calc(6px + var(--safeTop,0px));transform:translateX(-50%);z-index:130;pointer-events:none;
+    width:min(96%,620px);display:flex;gap:10px;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,rgba(38,34,20,.97),rgba(24,22,14,.97));
+    border:1px solid var(--gold);border-radius:12px;padding:9px 12px;
+    box-shadow:0 6px 22px rgba(0,0,0,.6);font:600 11.5px/1.4 'Trebuchet MS',sans-serif;color:var(--txt);}
+  #tip.hidden{display:none;}
+  #tip .tx{text-align:left;}
+  #tip b{color:var(--gold);}
+  #tip .x{pointer-events:auto;flex:0 0 auto;font:700 13px/1 sans-serif;padding:6px 9px;border-radius:8px;
+    border:1px solid var(--line);background:#1b1d2a;color:var(--txt);cursor:pointer;}
+
+  /* ---------- OVERLAY ---------- */
+  #overlay{position:fixed;inset:0;background:rgba(4,4,10,.86);z-index:100;
+     display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px);}
+  #overlay.hidden{display:none;}
+  #ovBox{width:min(88%,760px);max-height:88%;overflow:auto;background:var(--panel2);border:1px solid var(--line);
+     border-radius:16px;padding:18px 20px;box-shadow:0 18px 60px rgba(0,0,0,.7);text-align:center;}
+  #ovBox h1{margin:0 0 4px;font-size:24px;letter-spacing:2px;color:var(--gold);}
+  @media (max-height:600px){
+    #ovBox{padding:12px 14px;}
+    #ovBox h1{font-size:19px;letter-spacing:1px;}
+    #ovBox h2{margin:9px 0 5px;font-size:11px;}
+    #ovBox p{margin:4px 0;font-size:11px;}
+    #ovBox p.rulesline{display:none;}
+    .opt{padding:7px 10px;font-size:11px;}
+    .chip{padding:6px 9px;font-size:11px;}
+    .go{margin-top:9px;padding:10px 22px;font-size:13px;}
+    .hint{display:none;}
+  }
+  #ovBox h2{margin:16px 0 8px;font-size:13px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;font-weight:700;}
+  #ovBox p{margin:6px 0;font-size:13px;color:var(--dim);}
+  #ovBox p.rulesline{font-size:11.5px;line-height:1.5;border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);padding:8px 0;margin:12px 0 2px;}
+  #ovBox p.rulesline b{color:var(--gold);}
+  .optrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  /* ---- «передати гру далі»: код у буфер, файл, поділитися ---- */
+  #shOut{margin:10px 0 4px;}
+  #shOut.hidden{display:none;}
+  #shTxt{width:100%;height:160px;resize:vertical;box-sizing:border-box;background:#0d0f18;color:#cfe3ff;
+    border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;
+    -webkit-user-select:text;user-select:text;}
+  #shOut p{margin:6px 0 0;font-size:11px;color:var(--gold);}
+  .opt{font:600 12px/1 sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);
+     background:linear-gradient(180deg,#252839,#17192a);color:var(--txt);cursor:pointer;}
+  .opt:hover{filter:brightness(1.25);}
+  .opt.sel{background:linear-gradient(180deg,#f2c14e,#c99a2c);color:#1a1408;border-color:#f6d47a;}
+  .charrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0 2px;}
+  .chip{font:600 12px/1 sans-serif;padding:9px 12px;border-radius:20px;border:1px solid var(--line);
+     background:#171a28;color:var(--txt);cursor:pointer;display:flex;align-items:center;gap:6px;}
+  .chip.sel{outline:2px solid var(--gold);}
+  .dot{width:11px;height:11px;border-radius:50%;display:inline-block;}
+  .go{margin-top:16px;font:800 15px/1 sans-serif;padding:14px 30px;border-radius:12px;border:1px solid #f6d47a;
+     background:linear-gradient(180deg,#f2c14e,#c99a2c);color:#1a1408;cursor:pointer;letter-spacing:1px;}
+  .go:hover{filter:brightness(1.08);}
+  .hint{margin-top:10px;font-size:11px;color:#666c84;line-height:1.6;}
+  @media (max-width:860px){
+    .cbtn{font-size:14px;padding:10px 11px;border-radius:10px;}
+    .corner{gap:8px 6px;top:calc(6px + var(--safeTop,0px));}
+  }
+  /* narrow phone: the top bar keeps a single row (only the icons stay) */
+  @media (max-width:620px){
+    .corner{gap:7px 5px;padding:0 4px;}
+    .cbtn{font-size:15px;padding:9px 9px;border-radius:9px;}
+    .cbtn.lay{padding-left:9px;padding-right:9px;}
+  }
+  @media (max-width:400px){
+    .corner{gap:6px 4px;}
+    .cbtn{font-size:14px;padding:8px 7px;}
+  }
+</style>
+</head>
+<body>
+<noscript>
+  <div style="position:fixed;left:0;right:0;top:0;bottom:0;z-index:9999;overflow:auto;background:#0a0b12;color:#eaf2ff;font:16px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;padding:18px 16px;">
+    <h1 style="color:#f2c14e;font-size:20px;margin:0 0 10px;">Увімкніть JavaScript</h1>
+    <p style="margin:0 0 10px;">Гра «Скелети Турнір» — це одна HTML‑сторінка зі скриптом, тому без JavaScript вона не може намалюватися.</p>
+    <p style="margin:0 0 10px;">1) Відкрийте файл у браузері <b>Chrome</b>: у переглядачі файлів → «Відкрити за допомогою» → Chrome.</p>
+    <p style="margin:0 0 10px;">2) Якщо сторінку переклав Google Перекладач — натисніть «⋮» і виберіть «Показати оригінал» (Show original). У перекладеній копії скрипти не працюють.</p>
+    <p style="margin:0;">3) У налаштуваннях браузера увімкніть JavaScript.</p>
+  </div>
+</noscript>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div class="corner">
+      <button class="cbtn pause" id="btnPause">⏸ Пауза</button>
+      <button class="cbtn" id="btnReset">↻ Заново</button>
+      <button class="cbtn" id="btnMode">⚔ Режим</button>
+      <button class="cbtn" id="btnChars">👥 Бійці</button>
+      <button class="cbtn on" id="btnSound">🔊 Звук</button>
+      <button class="cbtn" id="btnFull" title="На весь екран">⛶ Екран</button>
+      <button class="cbtn lay" id="segLand" title="Розкладка ландшафт і повернути екран телефона">▭<span class="lbl"> Ландшафт</span></button>
+      <button class="cbtn lay" id="segPort" title="Розкладка портрет і повернути екран телефона">▯<span class="lbl"> Портрет</span></button>
+      <button class="cbtn lay on" id="segAuto" title="Автоповорот: гра слухає, як повернуто телефон">🔄<span class="lbl"> Авто</span></button>
+    </div>
+    <div id="overlay" class="hidden"><div id="ovBox"></div></div>
+    <div id="tip" class="hidden">
+      <div class="tx">Вікно замале для гри (<b>перегляд у маленькому вікні</b>). Натисніть «<b>ПОЧАТИ БІЙ</b>», а тоді «<b>⛶ Екран</b>», щоб гра зайняла весь екран.</div>
+      <button class="x" id="tipX">✕</button>
+    </div>
+  </div>
+  <div id="asz" title="Потягни вгору/вниз — розмір вікна бою"><b>⇕</b> вікно бою</div>
+  <div id="pad">
+    <div class="pside p1" id="padP1"></div>
+    <div id="takeover">
+      <div class="big">🤖 Комп'ютер проти комп'ютера</div>
+      <div class="sub">Зараз б'ються два боти. Натисни, щоб узяти керування за Гравця 1 і перетворити бій на «Людина проти комп'ютера».</div>
+      <button id="btnTake">✋ Узяти керування</button>
+      <div class="rules">Турнір: <b>100 раундів</b> • до <b>3 падінь</b> у раунді • сили <b>×11</b>
+        (треба ≈ в 11 разів більше влучань, щоб покласти суперника).</div>
+    </div>
+    <div class="padsep" aria-hidden="true"><i></i></div>
+    <div class="pside p2" id="padP2"></div>
+  </div>
+</div>
+
+<!-- запасний рядок керування: стоїть унизу, тому його ніколи не закриває
+     панель браузера або чату (вона з'являється зверху) -->
+<div id="quick">
+  <button class="qbtn" id="qPause" title="Пауза / продовжити">⏸</button>
+  <button class="qbtn" id="qReset" title="Заново: рахунок і раунд з нуля">↻</button>
+  <button class="qbtn" id="qMenu" title="Початкове вікно: режим, бійці, відступ зверху">☰</button>
+  <button class="qbtn" id="qSave" title="Зберегти файл гри в папку «Завантаження»">⬇</button>
+  <button class="qbtn" id="qFull" title="На весь екран">⛶</button>
+  <button class="qbtn lay" id="qLand" title="Повернути екран: ландшафт">▭</button>
+  <button class="qbtn lay" id="qPort" title="Повернути екран: портрет">▯</button>
+  <button class="qbtn lay on" id="qAuto" title="Автоповорот екрана">🔄</button>
+</div>
+
+<script>
+/* ============================================================
+   SKELETON TOURNAMENT  —  single-file canvas fighting game
+   ============================================================ */
+(function(){
+'use strict';
+
+/* ---------------- constants ---------------- */
+var W = 960, H = 540;
+var GROUND = 470;
+var LEFT_WALL = 46, RIGHT_WALL = W - 46;
+var GRAV = 1750;
+var WALK_SPEED = 205;
+var JUMP_V = 560;
+var SCALE = 1.82;
+
+/* ---------- match rules (tune here) ---------- */
+var HP_MAX = 1100;          // fighters' "сили" — ×11, so ≈11× more hits to knock one down
+var FALLS_PER_ROUND = 3;    // a round is won after this many knockdowns (2 or 3)
+var MAX_ROUNDS = 100;       // the whole match may last up to this many rounds
+var GAME_FILE = 'Гра скелети бій 2611261700 ші тера бокс.html';  // назва файлу, який гра зберігає та надсилає
+var GAME_TXT  = 'Гра скелети бій 2611261700 ші тера бокс код.txt';  // те саме, але як звичайний текст
+var ROUND_TIME = 1800;      // seconds per round (a mere safety net: a round normally ends on the 3rd fall)
+
+var D2R = Math.PI / 180;
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function pick(arr){ return arr[(Math.random()*arr.length)|0]; }
+function sign(v){ return v<0?-1:1; }
+
+/* ---------------- bone metrics (local units) ---------------- */
+var BONE_EDGE = 'rgba(16,11,24,0.55)';
+var B = {
+  pelvisToChest:22, chestToNeck:8, neckToHead:13, headR:11,
+  upperArm:20, foreArm:20, upperLeg:22, lowerLeg:22,
+  shoulderW:18, hipW:14
+};
+
+/* ---------------- pose factory ---------------- */
+function P(o){
+  var d = { torso:-88, head:-90, armR:[60,-80], armL:[85,-70], legR:[80,92], legL:[105,88], rot:0 };
+  if(o) for(var k in o) d[k] = o[k];
+  return d;
+}
+
+var POSE = {};
+POSE.IDLE   = P({});
+
+POSE.WALK1  = P({ torso:-88, head:-90, armR:[78,-70], armL:[70,-78], legR:[58,100], legL:[120,78] });
+POSE.WALK2  = P({ torso:-88, head:-90, armR:[64,-88], armL:[86,-64], legR:[110,80], legL:[66,102] });
+
+POSE.CROUCH = P({ torso:-72, head:-78, armR:[60,-70], armL:[80,-80], legR:[55,150], legL:[110,155] });
+POSE.JUMP   = P({ torso:-92, head:-92, armR:[50,-50], armL:[62,-42], legR:[70,120], legL:[110,132] });
+POSE.FALL   = P({ torso:-94, head:-96, armR:[35,-45], armL:[122,-32], legR:[80,110], legL:[100,122] });
+POSE.BLOCK  = P({ torso:-92, head:-94, armR:[45,-105], armL:[45,-70], legR:[80,95], legL:[108,92] });
+
+POSE.HURT_HI = P({ torso:-100, head:-114, armR:[55,-25], armL:[70,-15], legR:[72,98],  legL:[115,92] });
+POSE.HURT_LO = P({ torso:-78,  head:-60,  armR:[70,-15], armL:[88,-25], legR:[80,116], legL:[104,102] });
+POSE.KO      = P({ torso:-100, head:-116, armR:[132,-5], armL:[142,6],  legR:[95,50],  legL:[100,56] });
+POSE.WIN     = P({ torso:-88, head:-92, armR:[-70,-100], armL:[-70,-100], legR:[78,92], legL:[104,88] });
+
+POSE.JAB_W = P({ torso:-92, head:-92, armR:[80,-105], armL:[82,-70], legR:[78,92], legL:[104,88] });
+POSE.JAB   = P({ torso:-84, head:-86, armR:[-4,2],  armL:[80,-100], legR:[70,92], legL:[112,86] });
+
+POSE.PUN_W = P({ torso:-95, head:-94, armR:[88,-115], armL:[80,-70],  legR:[76,94],  legL:[106,90] });
+POSE.PUN   = P({ torso:-82, head:-84, armR:[-12,10], armL:[86,-105], legR:[64,94],  legL:[116,84] });
+
+POSE.UPP_W = P({ torso:-96, head:-92, armR:[100,-35], armL:[85,-70], legR:[70,112], legL:[112,94] });
+POSE.UPP   = P({ torso:-78, head:-98, armR:[-42,-78], armL:[80,-82], legR:[60,88], legL:[112,84] });
+
+POSE.LOW_W = P({ torso:-76, head:-80, armR:[80,-60], armL:[85,-75], legR:[60,140], legL:[110,150] });
+POSE.LOW   = P({ torso:-72, head:-78, armR:[8,18],   armL:[78,-90], legR:[58,142], legL:[112,150] });
+
+POSE.KICK_W  = P({ torso:-92, head:-92, armR:[65,-75], armL:[88,-85], legR:[90,130],  legL:[100,88] });
+POSE.KICK_L  = P({ torso:-88, head:-88, armR:[78,-58], armL:[90,-72], legR:[-10,0],  legL:[102,88] });
+
+POSE.KICK_S_W = P({ torso:-96, head:-94, armR:[60,-80], armL:[92,-90], legR:[95,140], legL:[102,90] });
+POSE.KICK_S   = P({ torso:-84, head:-86, armR:[82,-50], armL:[95,-62], legR:[-34,-14], legL:[104,88] });
+
+POSE.KICKLOW = P({ torso:-78, head:-80, armR:[70,-60], armL:[88,-70], legR:[62,20], legL:[110,96] });
+
+POSE.ROUND_W = P({ torso:-94, head:-92, armR:[55,-70], armL:[95,-85], legR:[85,120], legL:[100,88] });
+POSE.ROUND   = P({ torso:-80, head:-84, armR:[95,-40], armL:[100,-55], legR:[-40,-12], legL:[104,88] });
+
+POSE.JUMPK = P({ torso:-96, head:-96, armR:[-25,-45], armL:[115,-55], legR:[38,12], legL:[125,150] });
+POSE.KNEE  = P({ torso:-96, head:-96, armR:[42,-82],  armL:[95,-62],  legR:[-20,-60], legL:[100,88] });
+POSE.ELBOW = P({ torso:-92, head:-96, armR:[-30,-120], armL:[85,-92], legR:[72,94],  legL:[110,90] });
+POSE.HEAD  = P({ torso:-70, head:-76, armR:[70,-62], armL:[82,-72], legR:[68,95],  legL:[116,90] });
+POSE.SWEEP = P({ torso:-76, head:-82, armR:[55,10],  armL:[95,-30], legR:[42,42],  legL:[115,142] });
+
+POSE.THROW_W = P({ torso:-90, head:-88, armR:[-15,-25], armL:[-15,-25], legR:[72,95],  legL:[108,90] });
+POSE.THROW   = P({ torso:-70, head:-70, armR:[-62,-40], armL:[-62,-40], legR:[65,100], legL:[115,92] });
+
+POSE.SPEC_W = P({ torso:-96, head:-92, armR:[95,-120], armL:[95,-125], legR:[75,100], legL:[110,95] });
+POSE.SPEC   = P({ torso:-80, head:-88, armR:[-8,4],   armL:[-8,4],   legR:[62,95],  legL:[118,88] });
+
+POSE.WEA_W = P({ torso:-94, head:-92, armR:[95,-110], armL:[88,-80],  legR:[76,95],  legL:[108,90] });
+POSE.WEA   = P({ torso:-82, head:-86, armR:[-15,6],   armL:[86,-100], legR:[64,95],  legL:[116,86] });
+
+POSE.KOWIN = P({ torso:-88, head:-92, armR:[-70,-100], armL:[-70,-100], legR:[78,92], legL:[104,88] });
+
+/* ---------------- characters ---------------- */
+var CHARS = [
+  { id:'leo',  name:'Леонардо',     bone:'#dfe6f2', band:'#2f7fd8', glow:'#2f7fd8', weapon:'katana', proj:'disc',   spName:'Енергетичний диск' },
+  { id:'raph', name:'Рафаель',      bone:'#e6e0d8', band:'#d84b4b', glow:'#d84b4b', weapon:'sai',    proj:null,     spName:'Ривок-удар' },
+  { id:'mike', name:'Мікеланджело', bone:'#e8e4dc', band:'#e08a2f', glow:'#e08a2f', weapon:'nunchaku',proj:null,    spName:'Вихор нунчаків' },
+  { id:'don',  name:'Донателло',    bone:'#e2e6ee', band:'#8a5fd8', glow:'#8a5fd8', weapon:'bo',     proj:null,     spName:'Пробивний удар бо' },
+  { id:'shre', name:'Шредер',       bone:'#c9ced8', band:'#9aa0a8', glow:'#ff3a3a', weapon:'claw',   proj:'claw',   spName:'Хвиля кігтів' },
+  { id:'hot',  name:'Вогнеголов',   bone:'#d8cfc4', band:'#4bb06a', glow:'#ff8a2a', weapon:'tail',   proj:'fire',   spName:'Вогняний подих' }
+];
+
+/* ---------------- move table ---------------- */
+function K(at,p){ return {at:at, p:p}; }
+var MOVES = {
+  jab:     { dur:0.30, sfx:'p1', dmg:4,  kb:70,  stun:0.20, level:'high',
+             keys:[K(0,'IDLE'),K(0.30,'JAB_W'),K(0.50,'JAB'),K(0.72,'JAB'),K(1,'IDLE')],
+             hit:{t0:0.15,t1:0.24,dx:100,dy:136,r:23} },
+  punchS:  { dur:0.52, sfx:'p2', dmg:9,  kb:175, stun:0.34, level:'high',
+             keys:[K(0,'IDLE'),K(0.28,'PUN_W'),K(0.50,'PUN'),K(0.68,'PUN'),K(1,'IDLE')],
+             hit:{t0:0.26,t1:0.36,dx:114,dy:128,r:27} },
+  upper:   { dur:0.58, sfx:'p2', dmg:10, kb:150, stun:0.42, level:'high', launch:true,
+             keys:[K(0,'IDLE'),K(0.26,'UPP_W'),K(0.50,'UPP'),K(0.68,'UPP'),K(1,'IDLE')],
+             hit:{t0:0.26,t1:0.38,dx:82,dy:152,r:30} },
+  punchL:  { dur:0.34, sfx:'p1', dmg:5,  kb:62,  stun:0.20, level:'low',
+             keys:[K(0,'IDLE'),K(0.26,'LOW_W'),K(0.50,'LOW'),K(0.72,'LOW'),K(1,'IDLE')],
+             hit:{t0:0.16,t1:0.26,dx:96,dy:92,r:25} },
+  kickL:   { dur:0.36, sfx:'p1', dmg:5,  kb:76,  stun:0.22, level:'high',
+             keys:[K(0,'IDLE'),K(0.26,'KICK_W'),K(0.48,'KICK_L'),K(0.70,'KICK_L'),K(1,'IDLE')],
+             hit:{t0:0.17,t1:0.27,dx:118,dy:96,r:25} },
+  kickS:   { dur:0.62, sfx:'p2', dmg:11, kb:210, stun:0.42, level:'high',
+             keys:[K(0,'IDLE'),K(0.28,'KICK_S_W'),K(0.50,'KICK_S'),K(0.68,'KICK_S'),K(1,'IDLE')],
+             hit:{t0:0.27,t1:0.39,dx:134,dy:122,r:29} },
+  kickLow: { dur:0.40, sfx:'p1', dmg:6,  kb:70,  stun:0.24, level:'low',
+             keys:[K(0,'IDLE'),K(0.24,'KICK_W'),K(0.46,'KICKLOW'),K(0.70,'KICKLOW'),K(1,'IDLE')],
+             hit:{t0:0.16,t1:0.28,dx:122,dy:48,r:27} },
+  round:   { dur:0.74, sfx:'p2', dmg:12, kb:235, stun:0.5, level:'high', knockdown:true,
+             keys:[K(0,'IDLE'),K(0.26,'ROUND_W'),K(0.48,'ROUND'),K(0.66,'ROUND'),K(1,'IDLE')],
+             hit:{t0:0.26,t1:0.40,dx:126,dy:158,r:31} },
+  jumpkick:{dur:0.50, sfx:'p2', dmg:12, kb:190, stun:0.42, level:'high', air:true,
+             keys:[K(0,'JUMP'),K(0.25,'JUMPK'),K(0.60,'JUMPK'),K(1,'FALL')],
+             hit:{t0:0.14,t1:0.40,dx:112,dy:96,r:30} },
+  knee:    { dur:0.42, sfx:'p2', dmg:8,  kb:110, stun:0.3, level:'high',
+             keys:[K(0,'IDLE'),K(0.24,'KNEE'),K(0.46,'KNEE'),K(1,'IDLE')],
+             hit:{t0:0.16,t1:0.28,dx:78,dy:112,r:25} },
+  elbow:   { dur:0.44, sfx:'p2', dmg:9,  kb:150, stun:0.36, level:'high',
+             keys:[K(0,'IDLE'),K(0.26,'ELBOW'),K(0.50,'ELBOW'),K(1,'IDLE')],
+             hit:{t0:0.18,t1:0.30,dx:86,dy:140,r:25} },
+  head:    { dur:0.46, sfx:'p2', dmg:8,  kb:140, stun:0.34, level:'high',
+             keys:[K(0,'IDLE'),K(0.24,'HEAD'),K(0.48,'HEAD'),K(1,'IDLE')],
+             hit:{t0:0.16,t1:0.28,dx:76,dy:158,r:25} },
+  sweep:   { dur:0.54, sfx:'p2', dmg:7,  kb:90,  stun:0.4, level:'low', knockdown:true,
+             keys:[K(0,'IDLE'),K(0.26,'SWEEP'),K(0.50,'SWEEP'),K(1,'IDLE')],
+             hit:{t0:0.18,t1:0.32,dx:130,dy:30,r:31} },
+  throw:   { dur:0.82, sfx:'throw', dmg:15, kb:330, stun:0.6, level:'high', knockdown:true, close:true,
+             keys:[K(0,'IDLE'),K(0.22,'THROW_W'),K(0.42,'THROW'),K(0.62,'THROW'),K(1,'IDLE')],
+             hit:{t0:0.20,t1:0.30,dx:74,dy:120,r:32} },
+  special: { dur:0.62, sfx:'spec', dmg:12, kb:205, stun:0.45, level:'high', special:true,
+             keys:[K(0,'IDLE'),K(0.30,'SPEC_W'),K(0.50,'SPEC'),K(0.70,'SPEC'),K(1,'IDLE')],
+             hit:{t0:0.28,t1:0.42,dx:112,dy:132,r:31} },
+  weapon:  { dur:0.62, sfx:'weapon', dmg:12, kb:180, stun:0.42, level:'high', weapon:true,
+             keys:[K(0,'IDLE'),K(0.28,'WEA_W'),K(0.50,'WEA'),K(0.70,'WEA'),K(1,'IDLE')],
+             hit:{t0:0.26,t1:0.40,dx:138,dy:126,r:27} }
+};
+
+/* ---------------- FK ---------------- */
+function fk(p){
+  var t = p.torso*D2R;
+  var dx = Math.cos(t), dy = Math.sin(t);
+  var px = -Math.sin(t), py = Math.cos(t);
+  var pelvis = [0,0];
+  var chest = [pelvis[0]+dx*B.pelvisToChest, pelvis[1]+dy*B.pelvisToChest];
+  var neck  = [chest[0]+dx*B.chestToNeck,    chest[1]+dy*B.chestToNeck];
+  var ht = p.head*D2R;
+  var head = [neck[0]+Math.cos(ht)*B.neckToHead, neck[1]+Math.sin(ht)*B.neckToHead];
+  var shR = [chest[0]+px*B.shoulderW/2, chest[1]+py*B.shoulderW/2];
+  var shL = [chest[0]-px*B.shoulderW/2, chest[1]-py*B.shoulderW/2];
+  var hpR = [pelvis[0]+px*B.hipW/2,     pelvis[1]+py*B.hipW/2];
+  var hpL = [pelvis[0]-px*B.hipW/2,     pelvis[1]-py*B.hipW/2];
+  function limb(origin,a1,a2,l1,l2){
+    var j = [origin[0]+Math.cos(a1*D2R)*l1, origin[1]+Math.sin(a1*D2R)*l1];
+    var e = [j[0]+Math.cos(a2*D2R)*l2,      j[1]+Math.sin(a2*D2R)*l2];
+    return [j,e];
+  }
+  var aR = limb(shR, p.armR[0], p.armR[1], B.upperArm, B.foreArm);
+  var aL = limb(shL, p.armL[0], p.armL[1], B.upperArm, B.foreArm);
+  var lR = limb(hpR, p.legR[0], p.legR[1], B.upperLeg, B.lowerLeg);
+  var lL = limb(hpL, p.legL[0], p.legL[1], B.upperLeg, B.lowerLeg);
+  return { pelvis:pelvis, chest:chest, neck:neck, head:head, shR:shR, shL:shL, hpR:hpR, hpL:hpL,
+           eR:aR[0], wR:aR[1], eL:aL[0], wL:aL[1], kR:lR[0], aR2:lR[1], kL:lL[0], aL2:lL[1] };
+}
+
+function footOf(s){ return Math.max(s.aR2[1], s.aL2[1]); }
+
+function lerpPose(a,b,t){
+  return {
+    torso: lerp(a.torso,b.torso,t),
+    head:  lerp(a.head,b.head,t),
+    rot:   lerp(a.rot,b.rot,t),
+    armR: [lerp(a.armR[0],b.armR[0],t), lerp(a.armR[1],b.armR[1],t)],
+    armL: [lerp(a.armL[0],b.armL[0],t), lerp(a.armL[1],b.armL[1],t)],
+    legR: [lerp(a.legR[0],b.legR[0],t), lerp(a.legR[1],b.legR[1],t)],
+    legL: [lerp(a.legL[0],b.legL[0],t), lerp(a.legL[1],b.legL[1],t)]
+  };
+}
+
+function poseAt(def,u){
+  var ks = def.keys;
+  if(u <= ks[0].at) return POSE[ks[0].p];
+  for(var i=0;i<ks.length-1;i++){
+    var a = ks[i], b = ks[i+1];
+    if(u>=a.at && u<=b.at){
+      var t = (u-a.at)/Math.max(0.0001,b.at-a.at);
+      return lerpPose(POSE[a.p], POSE[b.p], t);
+    }
+  }
+  return POSE[ks[ks.length-1].p];
+}
+
+/* ---------------- drawing helpers ---------------- */
+function bone(ctx,x1,y1,x2,y2,r1,r2){
+  var len = Math.hypot(x2-x1,y2-y1);
+  if(len < 0.001) return;
+  var a = Math.atan2(y2-y1,x2-x1);
+  var nx = -Math.sin(a), ny = Math.cos(a);
+  ctx.beginPath();
+  ctx.moveTo(x1+nx*r1, y1+ny*r1);
+  ctx.lineTo(x2+nx*r2, y2+ny*r2);
+  ctx.arc(x2,y2,r2, a-Math.PI/2, a+Math.PI/2, false);
+  ctx.lineTo(x1-nx*r1, y1-ny*r1);
+  ctx.arc(x1,y1,r1, a+Math.PI/2, a-Math.PI/2, false);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = BONE_EDGE; ctx.lineWidth = 1.0; ctx.stroke();
+}
+
+/* draw the whole skeleton in local coords (pelvis at 0,0) */
+function drawSkeleton(ctx,s,col,band,glow){
+  var i;
+  // ---- legs ----
+  ctx.fillStyle = col;
+  bone(ctx, s.hpR[0],s.hpR[1], s.kR[0],s.kR[1], 3.7, 3.0);
+  bone(ctx, s.kR[0],s.kR[1],  s.aR2[0],s.aR2[1], 3.0, 2.3);
+  bone(ctx, s.hpL[0],s.hpL[1], s.kL[0],s.kL[1], 3.7, 3.0);
+  bone(ctx, s.kL[0],s.kL[1],  s.aL2[0],s.aL2[1], 3.0, 2.3);
+  // feet
+  ctx.beginPath(); ctx.ellipse(s.aR2[0]+1.3, s.aR2[1]+1.1, 4.6, 2.2, 0, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s.aL2[0]+1.3, s.aL2[1]+1.1, 4.6, 2.2, 0, 0, 6.283); ctx.fill();
+  // ---- pelvis ----
+  ctx.beginPath();
+  ctx.moveTo(s.hpL[0]-2.5, s.hpL[1]-2.5);
+  ctx.quadraticCurveTo(s.pelvis[0], s.pelvis[1]+5.5, s.hpR[0]+2.5, s.hpR[1]-2.5);
+  ctx.quadraticCurveTo(s.pelvis[0], s.pelvis[1]-3.5, s.hpL[0]-2.5, s.hpL[1]-2.5);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = BONE_EDGE; ctx.lineWidth = 1.0; ctx.stroke();
+
+  // ---- spine (beaded vertebrae) ----
+  var sp = 7;
+  for(i=0;i<=sp;i++){
+    var tt = i/sp;
+    var vx = lerp(s.pelvis[0],s.chest[0],tt);
+    var vy = lerp(s.pelvis[1],s.chest[1],tt);
+    var r = 2.45 - tt*0.45;
+    ctx.fillStyle = BONE_EDGE;
+    ctx.beginPath(); ctx.arc(vx,vy,r+0.85,0,6.283); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(vx,vy,r,0,6.283); ctx.fill();
+  }
+  // ---- ribcage ----
+  var ta = Math.atan2(s.chest[1]-s.pelvis[1], s.chest[0]-s.pelvis[0]);
+  var tpx = -Math.sin(ta), tpy = Math.cos(ta);
+  var cax = Math.cos(ta), cay = Math.sin(ta);
+  for(i=0;i<4;i++){
+    var f = 0.32 + i*0.165;
+    var cxp = lerp(s.pelvis[0],s.chest[0],f);
+    var cyp = lerp(s.pelvis[1],s.chest[1],f);
+    var half = 3.4 + i*2.5;
+    for(var sd=-1; sd<=1; sd+=2){
+      ctx.beginPath();
+      ctx.moveTo(cxp + sd*tpx*half, cyp + sd*tpy*half);
+      ctx.quadraticCurveTo(cxp + sd*tpx*(half+1.6) - cax*3.2,
+                           cyp + sd*tpy*(half+1.6) - cay*3.2, cxp, cyp);
+      ctx.lineWidth = 3.0; ctx.strokeStyle = BONE_EDGE; ctx.stroke();
+      ctx.lineWidth = 1.65; ctx.strokeStyle = col; ctx.stroke();
+    }
+  }
+  // ---- collar bones ----
+  ctx.beginPath(); ctx.moveTo(s.shL[0],s.shL[1]); ctx.lineTo(s.shR[0],s.shR[1]);
+  ctx.lineWidth = 3.4; ctx.strokeStyle = BONE_EDGE; ctx.stroke();
+  ctx.lineWidth = 2.1; ctx.strokeStyle = col; ctx.stroke();
+
+  // ---- arms ----
+  ctx.fillStyle = col;
+  bone(ctx, s.shR[0],s.shR[1], s.eR[0],s.eR[1], 3.5, 2.9);
+  bone(ctx, s.eR[0],s.eR[1],  s.wR[0],s.wR[1], 2.9, 2.2);
+  bone(ctx, s.shL[0],s.shL[1], s.eL[0],s.eL[1], 3.5, 2.9);
+  bone(ctx, s.eL[0],s.eL[1],  s.wL[0],s.wL[1], 2.9, 2.2);
+  // hands
+  ctx.beginPath(); ctx.arc(s.wR[0],s.wR[1],3.4,0,6.283); ctx.fill();
+  ctx.beginPath(); ctx.arc(s.wL[0],s.wL[1],3.4,0,6.283); ctx.fill();
+
+  // ---- neck ----
+  bone(ctx, s.neck[0],s.neck[1], s.head[0],s.head[1], 3.0, 3.4);
+
+  // ---- skull ----
+  var hx = s.head[0], hy = s.head[1];
+  var hd = Math.atan2(s.head[1]-s.neck[1], s.head[0]-s.neck[0]);
+  ctx.save();
+  ctx.translate(hx,hy);
+  ctx.rotate(hd + Math.PI/2);   // so local -y of skull points away from neck
+  ctx.scale(0.9,0.9);
+  // cranium
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.ellipse(0,-0.6, 9.2, 10.0, 0, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = BONE_EDGE; ctx.lineWidth = 1.1; ctx.stroke();
+  // cheekbones
+  ctx.beginPath(); ctx.ellipse(-6.1,3.3, 2.7, 2.2, 0.22, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.ellipse( 6.1,3.3, 2.7, 2.2,-0.22, 0, 6.283); ctx.fill();
+  // jaw
+  ctx.beginPath();
+  ctx.moveTo(-6.7,4.0); ctx.lineTo(6.7,4.0);
+  ctx.quadraticCurveTo(5.5,11.6, 0,11.6);
+  ctx.quadraticCurveTo(-5.5,11.6, -6.7,4.0);
+  ctx.closePath(); ctx.fill();
+  // eye sockets
+  ctx.fillStyle = 'rgba(8,8,14,0.95)';
+  ctx.beginPath(); ctx.ellipse(-3.5,-0.7, 2.6, 2.75, 0.14, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.ellipse( 3.5,-0.7, 2.6, 2.75,-0.14, 0, 6.283); ctx.fill();
+  if(glow){
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(-3.5,-0.4,0.95,0,6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc( 3.5,-0.4,0.95,0,6.283); ctx.fill();
+  }
+  // nasal cavity
+  ctx.fillStyle = 'rgba(8,8,14,0.85)';
+  ctx.beginPath(); ctx.moveTo(0,2.6); ctx.lineTo(-1.4,5.6); ctx.lineTo(1.4,5.6); ctx.closePath(); ctx.fill();
+  // teeth / mouth
+  ctx.strokeStyle='rgba(16,16,24,0.6)'; ctx.lineWidth=0.85;
+  ctx.beginPath();
+  ctx.moveTo(-5.6,6.5); ctx.lineTo(5.6,6.5);
+  var ti;
+  for(ti=-2; ti<=2; ti++){
+    ctx.moveTo(ti*2.2,6.5); ctx.lineTo(ti*2.2, 6.5 + (2.1 - Math.abs(ti)*0.35));
+  }
+  ctx.moveTo(-5.8,9.6); ctx.quadraticCurveTo(0,11.8,5.8,9.6);
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- bandana: cap over the cranium ----
+  ctx.save();
+  ctx.translate(hx,hy);
+  ctx.rotate(hd + Math.PI/2);
+  ctx.scale(0.9,0.9);
+  ctx.beginPath(); ctx.ellipse(0,-0.6, 9.2, 10.0, 0, 0, 6.283); ctx.clip();
+  ctx.fillStyle = band;
+  ctx.fillRect(-11, -11.6, 22, 5.4);
+  ctx.restore();
+  // knot + flowing tails at the back of the head
+  ctx.save();
+  ctx.translate(hx,hy);
+  ctx.rotate(hd + Math.PI/2);
+  ctx.scale(0.9,0.9);
+  var sw = Math.sin(performance.now()/240)*0.7;
+  ctx.strokeStyle = band; ctx.lineWidth = 2.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-8.4,-3.8); ctx.quadraticCurveTo(-14.5,-6.0+sw*2,-20.0,-1.8+sw*4.5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-8.4,-2.8); ctx.quadraticCurveTo(-14.5,-0.4-sw*2,-20.0,4.2-sw*4.5); ctx.stroke();
+  ctx.fillStyle = band;
+  ctx.beginPath(); ctx.arc(-7.9,-3.3,2.4,0,6.283); ctx.fill();
+  ctx.restore();
+}
+
+/* weapon overlay, drawn in local coords after skeleton */
+function drawWeapon(ctx,s,kind,band,active,prog){
+  var ang = Math.atan2(s.wR[1]-s.eR[1], s.wR[0]-s.eR[0]);
+  var x = s.wR[0], y = s.wR[1];
+  var len = 34;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(ang);
+  ctx.lineCap='round';
+  if(kind==='katana'){
+    ctx.strokeStyle='#cfd6e4'; ctx.lineWidth=2.6;
+    ctx.beginPath(); ctx.moveTo(-4,0); ctx.lineTo(len,0); ctx.stroke();
+    ctx.strokeStyle=band; ctx.lineWidth=3.2;
+    ctx.beginPath(); ctx.moveTo(-9,0); ctx.lineTo(-4,0); ctx.stroke();
+  } else if(kind==='sai'){
+    ctx.strokeStyle='#cfd6e4'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(-3,0); ctx.lineTo(len*0.8,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1,-5); ctx.lineTo(10,-5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1, 5); ctx.lineTo(10, 5); ctx.stroke();
+  } else if(kind==='bo'){
+    ctx.strokeStyle='#c9a06a'; ctx.lineWidth=3.4;
+    ctx.beginPath(); ctx.moveTo(-22,0); ctx.lineTo(len+22,0); ctx.stroke();
+  } else if(kind==='nunchaku'){
+    ctx.strokeStyle='#b98a52'; ctx.lineWidth=3.0;
+    ctx.beginPath(); ctx.moveTo(-2,0); ctx.lineTo(16,0); ctx.stroke();
+    ctx.strokeStyle='#8a8f9c'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(16,0); ctx.lineTo(23,0); ctx.stroke();
+    var sw2 = Math.sin(performance.now()/60)* (active?1.0:0.15);
+    ctx.save(); ctx.translate(23,0); ctx.rotate(sw2);
+    ctx.strokeStyle='#b98a52'; ctx.lineWidth=3.0;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(16,0); ctx.stroke();
+    ctx.restore();
+  } else if(kind==='claw'){
+    ctx.strokeStyle='#dfe4ee'; ctx.lineWidth=2.2;
+    for(var i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(-2,i*4); ctx.lineTo(20,i*7); ctx.stroke(); }
+  } else if(kind==='tail'){
+    ctx.strokeStyle='#4bb06a'; ctx.lineWidth=3.4;
+    ctx.beginPath(); ctx.moveTo(-4,0); ctx.quadraticCurveTo(len*0.6,-8, len*1.1, -2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------------- Fighter ---------------- */
+function Fighter(side,char){
+  this.side = side;
+  this.char = char;
+  this.isCPU = true;
+  this.reset();
+}
+Fighter.prototype.reset = function(){
+  this.x = this.side===0 ? W*0.33 : W*0.67;
+  this.y = GROUND;
+  this.vx = 0; this.vy = 0;
+  this.onGround = true;
+  this.facing = this.side===0 ? 1 : -1;
+  this.hp = HP_MAX; this.maxhp = HP_MAX;
+  this.falls = 0;
+  this.state = 'idle';
+  this.stun = 0;
+  this.move = null;
+  this.hitDone = false;
+  this.flash = 0;
+  this.blocking = false;
+  this.crouching = false;
+  this.koTime = 0;
+  this.curPose = POSE.IDLE;
+  this.animFrom = POSE.IDLE; this.animTo = POSE.IDLE; this.animT = 1; this.animDur = 0.2; this.animEnd = null; this.animFired = false;
+  this.input = {left:false,right:false,up:false,down:false,block:false};
+  this.aiT = 0;
+  this.aiMoveHold = 0;
+  this.wins = this.wins||0;
+  this.airTimer = 0;
+  this.walkPhase = 0;
+};
+Fighter.prototype.canAct = function(){
+  return (this.state==='idle' || this.state==='walk' || this.state==='crouch'
+          || this.state==='block' || this.state==='jump') && this.stun<=0;
+};
+Fighter.prototype.setAnim = function(pose,dur,onEnd){
+  if(this.curPose === pose){ if(onEnd) onEnd(); return; }
+  this.animFrom = this.curPose; this.animTo = pose;
+  this.animT = 0; this.animDur = Math.max(0.001,dur); this.animEnd = onEnd||null; this.animFired=false;
+};
+Fighter.prototype.startMove = function(id){
+  var def = MOVES[id];
+  if(!def || !this.canAct()) return false;
+  if(def.air && this.onGround){
+    this.vy = -JUMP_V*0.92; this.onGround = false;
+  }
+  this.state = 'attack';
+  this.move = { id:id, def:def, t:0 };
+  this.hitDone = false;
+  this.blocking = false; this.crouching = false;
+  if(def.special && !this.char.proj) this.vx = this.facing*300;   // melee specials dart in
+  if(def.sfx) Sound.play(def.sfx);
+  return true;
+};
+
+Fighter.prototype.update = function(dt,o,game){
+  if(this.flash>0) this.flash -= dt;
+  if(this.state==='ko'){ this.koTime += dt; }
+
+  /* ---- facing ---- */
+  if(this.onGround && this.stun<=0 && (this.state==='idle'||this.state==='walk'||this.state==='crouch')){
+    this.facing = (o.x < this.x) ? -1 : 1;
+  }
+
+  /* ---- movement input ---- */
+  var mv = 0;
+  if(this.canAct()){
+    if(this.input.left)  mv -= 1;
+    if(this.input.right) mv += 1;
+  }
+  var wantCrouch = this.canAct() && this.input.down && this.onGround;
+  var wantBlock  = this.canAct() && this.input.block && this.onGround;
+
+  this.crouching = !!wantCrouch;
+  this.blocking  = !!wantBlock;
+
+  /* ---- state machine ---- */
+  if(this.stun>0){
+    this.stun -= dt;
+    this.state = this.state==='ko' ? 'ko' : 'hurt';
+    if(this.stun<=0 && this.state!=='ko'){
+      this.state = this.onGround ? 'idle' : 'jump';
+    }
+  }
+
+  if(this.state==='attack'){
+    var m = this.move;
+    m.t += dt;
+    var u = clamp(m.t/m.def.dur, 0, 1);
+    this.curPose = poseAt(m.def, u);
+    var h = m.def.hit;
+    if(h && !this.hitDone && m.t>=h.t0 && m.t<=h.t1){
+      this.tryHit(o, h, m.def, game);
+    }
+    if(m.t >= m.def.dur){
+      this.move = null;
+      this.state = this.onGround ? 'idle' : 'jump';
+      this.setAnim(POSE.IDLE, 0.08);
+    }
+  } else if(this.state==='hurt'){
+    // pose handled below
+    if(this.stun<=0) this.state = this.onGround ? 'idle' : 'jump';   // never stay stuck in "hurt"
+  } else if(this.state==='ko'){
+    var kp = (this.koTime<0.42) ? 'HURT_HI' : 'KO';
+    var kt = clamp(this.koTime/0.5,0,1);
+    var base = POSE[kp];
+    var target = POSE.KO;
+    this.curPose = lerpPose(base, target, kt*kt);
+    this.curPose = Object.assign({}, this.curPose, { rot: lerp(0,-78, Math.min(1, this.koTime/0.75)) });
+  } else {
+    /* ---- ground/air locomotion ---- */
+    if(!this.onGround){
+      this.state = 'jump';
+      var fallP = (this.vy < 0) ? POSE.JUMP : POSE.FALL;
+      this.setAnim(fallP, 0.16);
+    } else if(this.crouching){
+      this.state = 'crouch';
+      this.setAnim(POSE.CROUCH, 0.10);
+    } else if(this.blocking){
+      this.state = 'block';
+      this.setAnim(POSE.BLOCK, 0.10);
+    } else if(mv !== 0){
+      this.state = 'walk';
+      var wob = 0.5 + 0.5*Math.sin(performance.now()/95);
+      this.walkFrom = this.walkFrom || POSE.WALK1;
+      this.curPose = lerpPose(POSE.WALK1, POSE.WALK2, wob);
+      this.animT = 1;
+    } else {
+      this.state = 'idle';
+      this.setAnim(POSE.IDLE, 0.14);
+    }
+  }
+
+  /* ---- anim blend (non-move states) ---- */
+  if(this.state!=='attack' && this.state!=='ko' && this.state!=='walk'){
+    if(this.animT < 1){
+      this.animT = Math.min(1, this.animT + dt/this.animDur);
+      var e = this.animT*this.animT*(3-2*this.animT);
+      this.curPose = lerpPose(this.animFrom, this.animTo, e);
+      if(this.animT>=1 && !this.animFired){
+        this.animFired = true;
+        if(this.animEnd) this.animEnd();
+      }
+    }
+  }
+  if(this.state==='walk'){
+    // keep smooth cycling
+  }
+
+  /* ---- velocity ---- */
+  if(this.state==='idle' || this.state==='walk'){
+    var sp = WALK_SPEED;
+    // walking backwards (away from opponent) is slower
+    if(mv!==0 && sign(mv)!==this.facing) sp *= 0.78;
+    if(mv!==0 && (this.x<LEFT_WALL+2 && mv<0)) mv=0;
+    if(mv!==0 && (this.x>RIGHT_WALL-2 && mv>0)) mv=0;
+    this.vx = mv*sp;
+  } else if(this.state==='jump'){
+    // keep vx (air momentum)
+  } else if(this.state==='crouch' || this.state==='block'){
+    this.vx *= Math.exp(-14*dt);
+  } else if(this.state==='attack'){
+    var dm = this.move ? this.move.def : null;
+    if(dm && dm.close) this.vx *= Math.exp(-6*dt);
+    else this.vx *= Math.exp(-9*dt);
+  } else if(this.state==='hurt'){
+    this.vx *= Math.exp(-4.2*dt);
+  } else if(this.state==='ko'){
+    this.vx *= Math.exp(-3.0*dt);
+  }
+
+  if(!this.onGround){
+    this.vy += GRAV*dt;
+  }
+
+  this.x += this.vx*dt;
+  this.y += this.vy*dt;
+
+  /* walls */
+  if(this.x < LEFT_WALL){ this.x = LEFT_WALL; if(this.vx<0) this.vx=0; }
+  if(this.x > RIGHT_WALL){ this.x = RIGHT_WALL; if(this.vx>0) this.vx=0; }
+
+  /* ground */
+  if(this.y >= GROUND){
+    if(!this.onGround){
+      this.y = GROUND; this.onGround = true; this.vy = 0;
+      if(this.state==='jump'){ this.state='idle'; this.setAnim(POSE.IDLE,0.1); Sound.play('land'); }
+      if(this.state==='attack' && this.move && this.move.def.air){
+        this.move = null; this.state='idle';
+      }
+    }
+    this.y = GROUND; this.vy = 0;
+  }
+
+  /* body collision (push apart) */
+  if(o && Math.abs(o.x-this.x) < 68 && Math.abs(this.y-o.y)<130){
+    var d = this.x - o.x;
+    if(d===0) d = (this.side===0?-1:1);
+    var push = (68-Math.abs(d))/2 * sign(d);
+    this.x += push; o.x -= push;
+    this.x = clamp(this.x, LEFT_WALL, RIGHT_WALL);
+    o.x = clamp(o.x, LEFT_WALL, RIGHT_WALL);
+  }
+};
+
+Fighter.prototype.hurtBox = function(){
+  var top = this.crouching||this.state==='crouch' ? 118 : 172;
+  return { x:this.x, yTop:this.y-top, yBot:this.y-16 };
+};
+
+Fighter.prototype.tryHit = function(o,h,def,game){
+  // projectile specials are launched regardless of how far the opponent is
+  if(def.special && this.char.proj){
+    this.hitDone = true;
+    if(game) game.spawnProjectile(this);
+    return;
+  }
+  if(o.state==='ko') return;
+  var hx = this.x + this.facing*h.dx;
+  var hy = this.y - h.dy;
+  var hb = o.hurtBox();
+  // closest point on opponent vertical segment
+  var cy = clamp(hy, hb.yTop, hb.yBot);
+  var dist = Math.hypot(hx-hb.x, hy-cy);
+  if(dist > h.r + 26) return;
+
+  // high attack vs crouch, low attack vs air
+  var crouch = (o.state==='crouch'||o.crouching);
+  var air = !o.onGround;
+  if(def.level==='high' && crouch && !def.special) return;
+  if(def.level==='low' && air) return;
+  if(def.close && Math.abs(o.x-this.x) > 108) return;
+
+  // special: melee strike
+  if(def.special){
+    this.hitDone = true;
+    this.applyHit(o,def,1,game);
+    return;
+  }
+
+  this.hitDone = true;
+  var facingBlock = (o.blocking && sign(this.x-o.x)===o.facing) || (o.blocking && o.state==='block');
+  var blocked = facingBlock && !def.unblockable && !def.knockdown;
+  this.applyHit(o,def, blocked?0.14:1, game, blocked);
+  if(def.weapon && game) game.spawnSpark(this.x+this.facing*h.dx, hy, this.char.band);
+  else if(game) game.spawnSpark(this.x+this.facing*h.dx, hy, '#ffd27a');
+};
+
+Fighter.prototype.applyHit = function(o,def,mult,game,blocked){
+  var dmg = def.dmg*mult;
+  o.hp -= dmg;
+  o.flash = blocked?0.08:0.16;
+  if(blocked){
+    o.vx = this.facing*70; o.stun = 0.12;
+    if(game) game.spawnSpark(o.x, o.y-110, '#9fd8ff');
+    Sound.play('block');
+    if(o.hp<=0) o.hp = 1;
+    return;
+  }
+  o.stun = def.stun;
+  o.state = 'hurt';
+  o.vx = this.facing*def.kb;
+  if(def.launch){ if(o.onGround){ o.vy = -300; o.onGround=false; } }
+  o.setAnim(def.level==='low'?POSE.HURT_LO:POSE.HURT_HI, 0.10);
+  Sound.play(def.sfx==='p2'?'hitBig':'hit');
+  if(game) game.shake(def.dmg*0.9);
+  if(o.hp<=0){
+    o.hp = 0;
+    o.state = 'ko'; o.koTime = 0; o.stun = 99;
+    o.vy = -300; o.onGround = false;
+    o.vx = this.facing*210;
+    Sound.play('ko');
+    if(game){ game.shake(16); game.onKO(o); }
+  } else if(def.knockdown){
+    o.vy = -170; o.onGround = false; o.state='hurt';
+  }
+};
+
+/* ---------------- projectile ---------------- */
+function Projectile(owner){
+  var ch = owner.char;
+  var kind = ch.proj;
+  this.owner = owner;
+  this.kind = kind;
+  this.x = owner.x + owner.facing*52;
+  this.y = owner.y - 122;
+  this.vx = owner.facing * (kind==='fire' ? 520 : 620);
+  this.life = 2.2;
+  this.dmg = kind==='claw'?13:(kind==='fire'?11:12);
+  this.r = kind==='fire'?22:16;
+  this.t = 0;
+  this.dead = false;
+  this.color = ch.glow;
+}
+Projectile.prototype.update = function(dt,obj,game){
+  this.t += dt; this.life -= dt;
+  this.x += this.vx*dt;
+  if(this.life<=0 || this.x<10 || this.x>W-10) this.dead = true;
+  var o = obj;
+  if(o && o.state!=='ko' && !this.dead){
+    var hb = o.hurtBox();
+    var cy = clamp(this.y, hb.yTop, hb.yBot);
+    if(Math.hypot(this.x-hb.x, this.y-cy) < this.r+22){
+      var blk = o.blocking;
+      o.hp -= blk?this.dmg*0.15:this.dmg;
+      o.flash = 0.16;
+      if(blk){ o.vx = sign(this.vx)*70; o.stun=0.12; }
+      else { o.state='hurt'; o.stun=0.34; o.vx = sign(this.vx)*180; o.setAnim(POSE.HURT_HI,0.1); }
+      if(o.hp<=0){ o.hp=0; o.state='ko'; o.koTime=0; o.stun=99; o.vy=-300; o.onGround=false; o.vx=sign(this.vx)*200;
+        if(game){ game.shake(14); game.onKO(o); } }
+      this.dead = true;
+      Sound.play(blk?'block':'hitBig');
+    }
+  }
+};
+Projectile.prototype.draw = function(ctx){
+  ctx.save();
+  var a = 0.6 + 0.4*Math.sin(this.t*30);
+  var cx = this.x, cy = this.y;
+  var g = ctx.createRadialGradient(cx,cy,0,cx,cy,this.r*2.1);
+  g.addColorStop(0,'rgba(255,255,255,'+(0.95*a)+')');
+  g.addColorStop(0.35, hexA(this.color,0.85));
+  g.addColorStop(1, hexA(this.color,0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx,cy,this.r*2.1,0,6.283); ctx.fill();
+  if(this.kind==='disc'){
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.ellipse(cx,cy,this.r*0.7,this.r*1.1,0,0,6.283); ctx.stroke();
+  }
+  ctx.restore();
+};
+function hexA(hex,a){
+  var h = hex.replace('#','');
+  if(h.length===3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r = parseInt(h.substr(0,2),16), g = parseInt(h.substr(2,2),16), b = parseInt(h.substr(4,2),16);
+  return 'rgba('+r+','+g+','+b+','+a+')';
+}
+
+/* ---------------- sound ---------------- */
+var Sound = (function(){
+  var ac = null, on = true;
+  function ctx(){ if(!ac){ try{ ac = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return ac; }
+  function tone(f1,f2,dur,type,vol){
+    if(!on) return;
+    var c = ctx(); if(!c) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type||'square';
+    o.frequency.setValueAtTime(f1,c.currentTime);
+    if(f2) o.frequency.exponentialRampToValueAtTime(Math.max(30,f2), c.currentTime+dur);
+    g.gain.setValueAtTime(0,c.currentTime);
+    g.gain.linearRampToValueAtTime(vol||0.12, c.currentTime+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, c.currentTime+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime+dur+0.02);
+  }
+  function noise(dur,vol,filt){
+    if(!on) return;
+    var c = ctx(); if(!c) return;
+    var n = Math.floor(c.sampleRate*dur);
+    var buf = c.createBuffer(1,n,c.sampleRate);
+    var d = buf.getChannelData(0);
+    for(var i=0;i<n;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/n,2);
+    var s = c.createBufferSource(); s.buffer = buf;
+    var g = c.createGain(); g.gain.value = vol||0.2;
+    var bq = c.createBiquadFilter(); bq.type='lowpass'; bq.frequency.value = filt||1400;
+    s.connect(bq); bq.connect(g); g.connect(c.destination); s.start();
+  }
+  return {
+    toggle:function(){ on=!on; return on; },
+    isOn:function(){ return on; },
+    play:function(k){
+      if(!on) return;
+      switch(k){
+        case 'p1': tone(520,240,0.07,'square',0.07); break;
+        case 'p2': tone(300,120,0.13,'sawtooth',0.10); noise(0.09,0.12,900); break;
+        case 'hit': noise(0.10,0.22,1600); tone(180,80,0.08,'square',0.06); break;
+        case 'hitBig': noise(0.16,0.32,1100); tone(140,60,0.14,'sawtooth',0.09); break;
+        case 'block': tone(900,700,0.06,'square',0.05); break;
+        case 'land': noise(0.06,0.10,700); break;
+        case 'jump': tone(300,620,0.09,'sine',0.06); break;
+        case 'spec': tone(700,180,0.25,'sawtooth',0.10); break;
+        case 'weapon': tone(1200,500,0.12,'triangle',0.08); break;
+        case 'throw': tone(220,90,0.2,'sawtooth',0.10); break;
+        case 'ko': tone(420,70,0.7,'sawtooth',0.14); break;
+        case 'bell': tone(880,880,0.12,'triangle',0.10); setTimeout(function(){ tone(1320,1320,0.2,'triangle',0.09); },110); break;
+        case 'round': tone(500,900,0.2,'triangle',0.09); break;
+      }
+    }
+  };
+})();
+
+/* ---------------- AI ---------------- */
+function updateAI(f,o,dt,game){
+  if(!f.isCPU) return;
+  if(!f.canAct()){ f.input.left=f.input.right=f.input.up=f.input.down=f.input.block=false; return; }
+  f.aiT -= dt;
+  var dist = Math.abs(o.x - f.x);
+  var toward = sign(o.x - f.x);
+  var opp = -toward;
+
+  // reactive block
+  var threat = (o.state==='attack' && o.move && o.move.t < 0.16 && dist < 140);
+  if(threat && Math.random()<0.55){
+    f.input.block = true; f.input.left=f.input.right=f.input.down=false;
+    f.aiT = 0.16; return;
+  }
+
+  if(f.aiT > 0) return;
+
+  // idle-ish reset
+  f.input.block=false;
+  f.input.up=false; f.input.down=false;
+
+  var r = Math.random();
+  if(dist > 300){
+    f.input.left  = (toward<0);
+    f.input.right = (toward>0);
+    if(r<0.10 && f.onGround){ f.input.up=true; setTimeout(function(){ f.input.up=false; },90); }
+    f.aiT = rnd(0.14,0.30);
+    if(r<0.05) f.aiT = 0.02;
+  } else if(dist > 165){
+    if(r<0.55){ f.input.left=(toward<0); f.input.right=(toward>0); f.aiT=rnd(0.12,0.26); }
+    else if(r<0.72){ f.doAttack('special'); f.aiT=0.5; }
+    else if(r<0.86){ f.doAttack('kickS'); f.aiT=0.6; }
+    else { f.input.left=(toward<0); f.input.right=(toward>0); f.aiT=0.05; }
+  } else if(dist > 92){
+    if(r<0.30){ f.doAttack('kickL'); }
+    else if(r<0.45){ f.doAttack('jab'); }
+    else if(r<0.58){ f.doAttack('punchS'); }
+    else if(r<0.68){ f.doAttack('round'); }
+    else if(r<0.76){ f.doAttack('weapon'); }
+    else if(r<0.84){ f.doAttack('special'); }
+    else if(r<0.90){ f.input.left=(opp<0); f.input.right=(opp>0); }
+    else if(r<0.95){ f.input.block=true; }
+    else { f.input.left=(toward<0); f.input.right=(toward>0); }
+    f.aiT = rnd(0.10,0.26);
+  } else {
+    if(r<0.22){ f.doAttack('jab'); }
+    else if(r<0.36){ f.doAttack('upper'); }
+    else if(r<0.46){ f.doAttack('knee'); }
+    else if(r<0.56){ f.doAttack('elbow'); }
+    else if(r<0.64){ f.doAttack('head'); }
+    else if(r<0.72){ f.doAttack('throw'); }
+    else if(r<0.80){ f.doAttack('kickLow'); }
+    else if(r<0.88){ f.doAttack('sweep'); }
+    else if(r<0.94){ f.input.left=(opp<0); f.input.right=(opp>0); f.aiT=0.16; return; }
+    else { f.input.block=true; f.aiT=0.2; return; }
+    f.aiT = rnd(0.09,0.22);
+  }
+}
+
+/* ---------------- Game ---------------- */
+var canvas = document.getElementById('cv');
+var ctx = canvas.getContext('2d');
+var game;
+var GAMEMODES = ['cpu','pvp','pvc'];
+var MODE_LABEL = { cpu:'🤖 – 🤖', pvp:'👤 – 👤', pvc:'👤 – 🤖' };
+var MODE_TITLE = { cpu:'Комп\u2019ютер проти комп\u2019ютера', pvp:'Людина проти людини', pvc:'Людина проти комп\u2019ютера' };
+
+function Game(){
+  this.p1 = new Fighter(0, CHARS[0]);
+  this.p2 = new Fighter(1, CHARS[1]);
+  this.projs = [];
+  this.sparks = [];
+  this.paused = false;
+  this.over = false;
+  this.mode = 'pvp';
+  this.round = 1;
+  this.roundState = 'ready'; // ready | fight | ko | matchover
+  this.roundT = 0;
+  this.roundWon = false;
+  this.koLoser = null;
+  this.timer = ROUND_TIME;
+  this.shakeAmt = 0;
+  this.banner = ''; this.bannerT = 0;
+  this.pending = null;
+  this.applyMode();
+}
+Game.prototype.setMode = function(m){
+  this.mode = m;
+  this.applyMode();
+};
+Game.prototype.applyMode = function(){
+  var m = this.mode;
+  this.p1.isCPU = (m==='cpu' || m==='pvc');
+  this.p2.isCPU = (m==='cpu' || m==='pvp' ? true : true);
+  // pvp -> both human ; cpu -> both cpu ; pvc -> p1 human, p2 cpu
+  this.p1.isCPU = (m==='cpu' || m==='pvc');
+  this.p2.isCPU = (m==='cpu' || m==='pvp');
+  if(m==='pvc'){ this.p1.isCPU = false; this.p2.isCPU = true; }
+  if(m==='pvp'){ this.p1.isCPU = false; this.p2.isCPU = false; }
+  if(m==='cpu'){ this.p1.isCPU = true; this.p2.isCPU = true; }
+  renderPad();
+};
+
+Game.prototype.startRound = function(resetWins){
+  if(resetWins){ this.p1.wins = 0; this.p2.wins = 0; this.round = 1; }
+  var w1 = this.p1.wins, w2 = this.p2.wins;
+  var c1 = this.p1.char, c2 = this.p2.char;
+  this.p1.reset(); this.p2.reset();
+  this.p1.char = c1; this.p2.char = c2;
+  this.p1.wins = w1; this.p2.wins = w2;
+  this.projs = []; this.sparks = [];
+  this.timer = ROUND_TIME;
+  this.roundState = 'ready';
+  this.roundT = 0;
+  this.roundWon = false;
+  this.koLoser = null;
+  this.over = false;
+  this.banner = 'РАУНД ' + this.round;
+  this.bannerT = 0;
+  Sound.play('bell');
+};
+Game.prototype.onKO = function(loser){
+  this.roundT = 0;
+  this.roundState = 'ko';
+  this.koLoser = loser;
+  loser.falls = (loser.falls||0) + 1;
+  var winner = (loser===this.p1)?this.p2:this.p1;
+  if(loser.falls >= FALLS_PER_ROUND){
+    winner.wins++;
+    this.roundWon = true;
+    this.banner = 'K.O.! ' + winner.char.name.toUpperCase() + ' БЕРЕ РАУНД';
+  } else {
+    this.roundWon = false;
+    this.banner = 'ПАДІННЯ ' + loser.falls + '/' + FALLS_PER_ROUND +
+                  ' — ' + winner.char.name.toUpperCase() + ' ВЕДЕ';
+  }
+  this.bannerT = 0;
+};
+/* one fighter went down, but the round is not over yet: both get up and carry on */
+Game.prototype.reviveRound = function(){
+  var l = this.koLoser, o = (this.koLoser===this.p1)?this.p2:this.p1;
+  function standUp(f){
+    if(!f) return;
+    f.hp = f.maxhp;
+    f.state = 'idle'; f.stun = 0; f.koTime = 0;
+    f.vx = 0; f.vy = 0; f.onGround = true; f.y = GROUND;
+    f.x = (f.side===0) ? W*0.33 : W*0.67;
+    f.facing = (f.side===0) ? 1 : -1;
+    f.blocking = false; f.crouching = false; f.flash = 0;
+    f.move = null; f.hitDone = false;
+    f.setAnim(POSE.IDLE, 0.15);
+  }
+  standUp(l); standUp(o);
+  this.projs = []; this.sparks = [];
+  this.roundT = 0;
+  this.roundState = 'ready';
+  this.roundWon = false;
+};
+Game.prototype.spawnProjectile = function(f){
+  this.projs.push(new Projectile(f));
+  Sound.play('spec');
+};
+Game.prototype.spawnSpark = function(x,y,color){
+  for(var i=0;i<12;i++){
+    var a = Math.random()*6.283, s = rnd(60,300);
+    this.sparks.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,life:rnd(0.18,0.4),t:0,c:color||'#ffd27a',r:rnd(1.5,3.6)});
+  }
+};
+Game.prototype.shake = function(a){ this.shakeAmt = Math.min(22, this.shakeAmt + a); };
+
+Game.prototype.update = function(dt){
+  if(this.paused) return;
+
+  // banner
+  if(this.bannerT >= 0) this.bannerT += dt;
+
+  /* round flow */
+  if(this.roundState==='ready'){
+    this.roundT += dt;
+    if(this.roundT > 1.15){
+      this.roundState = 'fight';
+      this.banner = 'БІЙ!'; this.bannerT = 0;
+      Sound.play('round');
+      this.roundT = 0;
+    }
+  } else if(this.roundState==='fight'){
+    this.timer -= dt;
+    if(this.timer<=0){
+      this.timer = 0;
+      this.onTimeout();
+    }
+  } else if(this.roundState==='ko'){
+    this.roundT += dt;
+    if(this.roundT > 2.4){
+      if(this.roundWon) this.nextRound();
+      else this.reviveRound();
+    }
+  } else if(this.roundState==='matchover'){
+    this.roundT += dt;
+  }
+
+  var live = (this.roundState==='fight');
+
+  // AI + input
+  if(live){
+    updateAI(this.p1, this.p2, dt, this);
+    updateAI(this.p2, this.p1, dt, this);
+  } else {
+    this.p1.input.left=this.p1.input.right=this.p1.input.up=this.p1.input.down=this.p1.input.block=false;
+    this.p2.input.left=this.p2.input.right=this.p2.input.up=this.p2.input.down=this.p2.input.block=false;
+  }
+
+  this.p1.update(dt, this.p2, this);
+  this.p2.update(dt, this.p1, this);
+
+  // projectiles
+  for(var i=this.projs.length-1;i>=0;i--){
+    var p = this.projs[i];
+    var target = (p.owner===this.p1)?this.p2:this.p1;
+    p.update(dt, target, this);
+    if(p.dead) this.projs.splice(i,1);
+  }
+  // sparks
+  for(var j=this.sparks.length-1;j>=0;j--){
+    var s = this.sparks[j];
+    s.t += dt; s.x += s.vx*dt; s.y += s.vy*dt; s.vy += 900*dt; s.vx *= Math.exp(-3*dt);
+    if(s.t>=s.life) this.sparks.splice(j,1);
+  }
+
+  this.shakeAmt *= Math.exp(-7*dt);
+  if(this.shakeAmt < 0.3) this.shakeAmt = 0;
+};
+
+Game.prototype.onTimeout = function(){
+  var w = (this.p1.hp===this.p2.hp) ? null : (this.p1.hp>this.p2.hp ? this.p1 : this.p2);
+  this.roundWon = true;            // the clock decided this round -> it is over
+  this.koLoser = null;
+  if(w){ w.wins++; this.banner='ЧАС! '+w.char.name; }
+  else this.banner = 'НІЧИЯ';
+  this.bannerT = 0; this.roundT = 0; this.roundState='ko';
+  Sound.play('ko');
+};
+
+Game.prototype.nextRound = function(){
+  if(this.round >= MAX_ROUNDS || this.p1.wins >= MAX_ROUNDS || this.p2.wins >= MAX_ROUNDS){
+    this.roundState = 'matchover';
+    var w = (this.p1.wins===this.p2.wins) ? null : (this.p1.wins>this.p2.wins ? this.p1 : this.p2);
+    this.banner = w ? (w.char.name.toUpperCase() + ' ПЕРЕМІГ! 🏆') : 'НІЧИЯ! 🏆';
+    this.bannerT = 0;
+    this.over = true;
+    Sound.play('bell');
+  } else {
+    this.round++;
+    this.startRound(false);
+  }
+};
+
+/* ---------------- rendering ---------------- */
+function drawBackground(ctx, t){
+  // sky
+  var sky = ctx.createLinearGradient(0,0,0,GROUND);
+  sky.addColorStop(0,'#0a0a1c');
+  sky.addColorStop(0.45,'#181430');
+  sky.addColorStop(1,'#2a1c33');
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,GROUND+4);
+
+  // moon
+  var mg = ctx.createRadialGradient(760,110,10,760,110,120);
+  mg.addColorStop(0,'rgba(255,238,200,0.55)');
+  mg.addColorStop(0.25,'rgba(255,230,180,0.16)');
+  mg.addColorStop(1,'rgba(255,230,180,0)');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(760,110,120,0,6.283); ctx.fill();
+  ctx.fillStyle = '#f6ecc8';
+  ctx.beginPath(); ctx.arc(760,110,44,0,6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(210,196,160,0.5)';
+  ctx.beginPath(); ctx.arc(748,100,7,0,6.283); ctx.fill();
+  ctx.beginPath(); ctx.arc(774,124,5,0,6.283); ctx.fill();
+  ctx.beginPath(); ctx.arc(766,96,3.5,0,6.283); ctx.fill();
+
+  // far hill with a graveyard of crosses (behind everything else)
+  ctx.fillStyle = '#150f23';
+  ctx.beginPath(); ctx.moveTo(0,GROUND);
+  for(var hx=0; hx<=W; hx+=16){
+    ctx.lineTo(hx, GROUND - 30 - 24*Math.sin(hx*0.0058) - 9*Math.sin(hx*0.019+1.2));
+  }
+  ctx.lineTo(W,GROUND); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0b0714';
+  for(var gi=0; gi<17; gi++){
+    var gx = 14 + gi*58 + (gi%3)*11;
+    var gyy = GROUND - 30 - 24*Math.sin(gx*0.0058) - 9*Math.sin(gx*0.019+1.2);
+    var gh = 15 + (gi%4)*8;
+    ctx.fillRect(gx-1.8, gyy-gh, 3.6, gh);
+    ctx.fillRect(gx-7, gyy-gh+4.5, 14, 3);
+    if(gi%5===0){ ctx.beginPath(); ctx.arc(gx, gyy-gh, 4.2, Math.PI, 0); ctx.fill(); }
+  }
+
+  // far hill with a graveyard of crosses (behind everything else)
+  ctx.fillStyle = '#150f23';
+  ctx.beginPath(); ctx.moveTo(0,GROUND);
+  for(var hx=0; hx<=W; hx+=16){
+    ctx.lineTo(hx, GROUND - 30 - 24*Math.sin(hx*0.0058) - 9*Math.sin(hx*0.019+1.2));
+  }
+  ctx.lineTo(W,GROUND); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0b0714';
+  for(var gi=0; gi<17; gi++){
+    var gx = 14 + gi*58 + (gi%3)*11;
+    var gyy = GROUND - 30 - 24*Math.sin(gx*0.0058) - 9*Math.sin(gx*0.019+1.2);
+    var gh = 15 + (gi%4)*8;
+    ctx.fillRect(gx-1.8, gyy-gh, 3.6, gh);
+    ctx.fillRect(gx-7, gyy-gh+4.5, 14, 3);
+    if(gi%5===0){ ctx.beginPath(); ctx.arc(gx, gyy-gh, 4.2, Math.PI, 0); ctx.fill(); }
+  }
+
+  // distant pagoda silhouettes
+  ctx.fillStyle = '#141021';
+  function pagoda(cx,baseY,sc,wings){
+    ctx.beginPath();
+    for(var i=0;i<wings;i++){
+      var yy = baseY - i*22*sc;
+      var ww = (54 - i*10)*sc;
+      ctx.moveTo(cx-ww, yy); ctx.lineTo(cx+ww, yy); ctx.lineTo(cx+ww*0.72, yy-9*sc); ctx.lineTo(cx-ww*0.72, yy-9*sc);
+    }
+    ctx.rect(cx-11*sc, baseY-22*sc*wings, 22*sc, 22*sc*wings);
+    ctx.fill();
+  }
+  pagoda(120,GROUND-4,0.9,3);
+  pagoda(880,GROUND-4,0.75,2);
+  pagoda(300,GROUND-40,0.5,2);
+
+  // stars
+  ctx.fillStyle='rgba(255,255,255,0.7)';
+  for(var i=0;i<46;i++){
+    var sx = (i*193.7)%W, sy = (i*89.3)%260;
+    var tw = 0.5+0.5*Math.sin(t*2+i);
+    ctx.globalAlpha = 0.18+0.5*tw;
+    ctx.fillRect(sx, sy, 1.8, 1.8);
+  }
+  ctx.globalAlpha = 1;
+
+  // bats crossing the sky
+  for(var bi=0; bi<3; bi++){
+    var bx = ((t*34 + bi*330) % (W+180)) - 90;
+    var by = 158 + bi*54 + 22*Math.sin(t*1.5 + bi*2.2);
+    var fl = Math.sin(t*10 + bi*1.7)*5;
+    ctx.strokeStyle='rgba(8,6,12,0.95)'; ctx.lineWidth=3; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(bx-12, by+fl); ctx.quadraticCurveTo(bx-5, by-6, bx, by);
+    ctx.quadraticCurveTo(bx+5, by-6, bx+12, by+fl);
+    ctx.stroke();
+  }
+
+  // ground platform
+  var gg = ctx.createLinearGradient(0,GROUND,0,H);
+  gg.addColorStop(0,'#3a2a3f'); gg.addColorStop(0.12,'#221828'); gg.addColorStop(1,'#0c0810');
+  ctx.fillStyle = gg; ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle = '#5a4260'; ctx.fillRect(0,GROUND-3,W,3);
+  ctx.fillStyle = 'rgba(242,193,78,0.5)'; ctx.fillRect(0,GROUND-1,W,1);
+  // floor lines
+  ctx.strokeStyle='rgba(255,255,255,0.045)'; ctx.lineWidth=1;
+  for(var k=0;k<14;k++){
+    ctx.beginPath(); ctx.moveTo(k*72-40, H); ctx.lineTo(k*72+60, GROUND); ctx.stroke();
+  }
+  // low fog over the floor
+  var fog = ctx.createLinearGradient(0,GROUND-52,0,GROUND+6);
+  fog.addColorStop(0,'rgba(130,132,190,0)');
+  fog.addColorStop(0.62,'rgba(130,132,190,0.11)');
+  fog.addColorStop(1,'rgba(130,132,190,0)');
+  ctx.fillStyle = fog; ctx.fillRect(0,GROUND-52,W,58);
+
+  // vignette
+  var vg = ctx.createRadialGradient(W/2,H*0.45,180,W/2,H*0.5,W*0.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.62)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+}
+
+function drawShadow(ctx,x,y,w,a){
+  ctx.save();
+  var g = ctx.createRadialGradient(x,y,1,x,y,w);
+  g.addColorStop(0,'rgba(0,0,0,'+a+')');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(x,y,w,w*0.30,0,0,6.283); ctx.fill();
+  ctx.restore();
+}
+
+function drawFighter(ctx,f,t){
+  var p = f.curPose;
+  var s = fk(p);
+  var foot = footOf(s);
+  var air = !f.onGround;
+  var baseY;
+  if(f.state==='ko'){
+    var k = Math.min(1, f.koTime/0.75);
+    baseY = f.y - lerp(16, 16, k) - 0;
+    // pelvis near ground when lying
+    var off = lerp(70, 16, k*k);
+    baseY = f.y - off;
+  } else {
+    baseY = f.y - foot*SCALE;
+  }
+
+  // shadow
+  var shA = air ? 0.28 : 0.5;
+  var shW = air ? 24 : 34;
+  drawShadow(ctx, f.x, GROUND+2, shW, shA);
+
+  ctx.save();
+  ctx.translate(f.x, baseY);
+  ctx.scale(SCALE*f.facing, SCALE);
+  if(p.rot) ctx.rotate(p.rot*D2R);
+
+  var ch = f.char;
+  // glow aura when attacking / low hp
+  var aura = 0;
+  if(f.state==='attack') aura = 0.5;
+  if(f.hp < 30) aura = Math.max(aura, 0.35 + 0.35*Math.sin(t*10));
+  if(aura>0){
+    ctx.save();
+    ctx.globalAlpha = aura*0.5;
+    var ag = ctx.createRadialGradient(0,-48,4,0,-48,64);
+    ag.addColorStop(0, hexA(ch.glow,0.55));
+    ag.addColorStop(1, hexA(ch.glow,0));
+    ctx.fillStyle = ag;
+    ctx.beginPath(); ctx.arc(0,-48,64,0,6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  var col = f.flash>0 ? '#ffffff' : ch.bone;
+  drawSkeleton(ctx, s, col, ch.band, ch.glow);
+
+  if(f.state==='attack' && f.move && f.move.def.weapon){
+    drawWeapon(ctx, s, ch.weapon, ch.band, true, 0);
+  } else if(f.state==='attack' && f.move && f.move.def.special && ch.proj){
+    // brief charge glow on the hand
+    ctx.save();
+    ctx.globalAlpha = 0.8;
+    var hg = ctx.createRadialGradient(s.wR[0],s.wR[1],0,s.wR[0],s.wR[1],14);
+    hg.addColorStop(0,'#ffffff'); hg.addColorStop(0.4,hexA(ch.glow,0.9)); hg.addColorStop(1,hexA(ch.glow,0));
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(s.wR[0],s.wR[1],14,0,6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // name tag
+  if(f.onGround){
+    ctx.save();
+    ctx.font='600 11px Trebuchet MS, sans-serif';
+    ctx.textAlign='center';
+    ctx.fillStyle = hexA(ch.band,0.85);
+    ctx.fillText(ch.name, f.x, GROUND+34);
+    ctx.restore();
+  }
+}
+
+function drawHUD(ctx,g){
+  var barY = 72, barH = 24;
+  var pad = 26, mid = W/2;
+  var halfW = 372;
+
+  function bar(x, w, ratio, flip, colorFrom, colorTo){
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    roundRect(ctx, x-3, barY-3, w+6, barH+6, 6); ctx.fill();
+    ctx.fillStyle = '#2a2f42';
+    roundRect(ctx, x, barY, w, barH, 4); ctx.fill();
+    var r = clamp(ratio, 0, 1);
+    var fw = Math.max(0, w*r);
+    var fx = flip ? (x + w - fw) : x;
+    var grad = ctx.createLinearGradient(x,barY,x,barY+barH);
+    grad.addColorStop(0, r>0.3?colorFrom:'#ff8a3a');
+    grad.addColorStop(1, r>0.3?colorTo:'#c0392b');
+    ctx.fillStyle = grad;
+    roundRect(ctx, fx, barY, fw, barH, 4); ctx.fill();
+    // sheen
+    ctx.fillStyle='rgba(255,255,255,0.16)';
+    roundRect(ctx, fx, barY+2, fw, 7, 3); ctx.fill();
+  }
+
+  // P1 (drains from the centre side, i.e. its right edge)
+  bar(pad, halfW, g.p1.hp/g.p1.maxhp, false, '#59d0ff', '#1e6fa8');
+  // P2 (drains from the centre side, i.e. its left edge)
+  bar(W-pad-halfW, halfW, g.p2.hp/g.p2.maxhp, true, '#ff7a6a', '#a82a1e');
+
+  // names
+  ctx.font='700 15px Trebuchet MS, sans-serif';
+  ctx.textAlign='left'; ctx.fillStyle='#eaf2ff';
+  ctx.fillText(g.p1.char.name, pad+2, barY+barH+21);
+  var n1w = ctx.measureText(g.p1.char.name).width;
+  ctx.textAlign='right'; ctx.fillStyle='#ffe6e2';
+  ctx.fillText(g.p2.char.name, W-pad-2, barY+barH+21);
+  var n2w = ctx.measureText(g.p2.char.name).width;
+
+  // one red dot per knockdown this fighter has already taken in the current round
+  for(var s=0;s<2;s++){
+    var ff = (s===0) ? g.p1 : g.p2;
+    var taken = ff.falls||0;
+    var x0 = (s===0) ? (pad+2+n1w+13) : (W-pad-2-n2w-13);
+    var dir = (s===0) ? 1 : -1;
+    for(var k=0;k<FALLS_PER_ROUND;k++){
+      ctx.beginPath(); ctx.arc(x0 + dir*k*15, barY+barH+16, 5, 0, 6.283);
+      ctx.fillStyle = (k<taken) ? '#ff6b6b' : 'rgba(255,255,255,0.18)';
+      ctx.fill();
+    }
+  }
+
+  // CPU / HUMAN tags
+  ctx.font='600 10px Trebuchet MS, sans-serif';
+  ctx.textAlign='left'; ctx.fillStyle='#8fd0ff';
+  ctx.fillText(g.p1.isCPU?'КОМП’ЮТЕР':'ЛЮДИНА', pad+2, barY-8);
+  ctx.textAlign='right'; ctx.fillStyle='#ff9a92';
+  ctx.fillText(g.p2.isCPU?'КОМП’ЮТЕР':'ЛЮДИНА', W-pad-2, barY-8);
+
+  // round number + score
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.font='700 13px Trebuchet MS, sans-serif';
+  ctx.fillStyle='#cbd3ea';
+  ctx.fillText('РАУНД ' + g.round + ' / ' + MAX_ROUNDS, mid, barY+barH+22);
+  ctx.font='800 16px Trebuchet MS, sans-serif';
+  ctx.fillStyle='#f2c14e';
+  ctx.fillText(g.p1.wins + ' : ' + g.p2.wins, mid, barY+barH+40);
+  ctx.restore();
+  // timer
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.font='800 26px Trebuchet MS, sans-serif';
+  var tx = mid;
+  ctx.fillStyle='rgba(0,0,0,0.6)';
+  roundRect(ctx, tx-38, barY-6, 76, barH+20, 8); ctx.fill();
+  ctx.strokeStyle='rgba(242,193,78,0.35)'; ctx.lineWidth=1;
+  roundRect(ctx, tx-38, barY-6, 76, barH+20, 8); ctx.stroke();
+  ctx.fillStyle = g.timer<10 ? '#ff6b6b' : '#f2c14e';
+  ctx.fillText(String(Math.ceil(g.timer)).padStart(2,'0'), tx, barY+barH+2);
+  ctx.restore();
+
+  // banner
+  if(g.banner && g.bannerT < 1.6){
+    var a = g.bannerT<0.25 ? g.bannerT/0.25 : (g.bannerT<1.15?1:1-(g.bannerT-1.15)/0.45);
+    a = clamp(a,0,1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign='center';
+    ctx.font='900 58px Trebuchet MS, sans-serif';
+    ctx.lineWidth = 8; ctx.strokeStyle='rgba(0,0,0,0.7)';
+    ctx.strokeText(g.banner, W/2, 250);
+    var tg = ctx.createLinearGradient(0,200,0,270);
+    tg.addColorStop(0,'#fff3c4'); tg.addColorStop(0.5,'#f2c14e'); tg.addColorStop(1,'#c98a1c');
+    ctx.fillStyle = tg;
+    ctx.fillText(g.banner, W/2, 250);
+    ctx.restore();
+  }
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+Game.prototype.render = function(){
+  var t = performance.now()/1000;
+  ctx.save();
+  if(this.shakeAmt>0){
+    ctx.translate(rnd(-1,1)*this.shakeAmt, rnd(-1,1)*this.shakeAmt*0.7);
+  }
+  drawBackground(ctx,t);
+
+  // draw order: farther fighter behind
+  var order = this.p1.x < this.p2.x ? [this.p1,this.p2] : [this.p2,this.p1];
+  drawFighter(ctx, order[0], t);
+  for(var i=0;i<this.projs.length;i++) this.projs[i].draw(ctx);
+  drawFighter(ctx, order[1], t);
+
+  // sparks
+  for(var j=0;j<this.sparks.length;j++){
+    var s = this.sparks[j];
+    var a = 1 - s.t/s.life;
+    ctx.globalAlpha = clamp(a,0,1);
+    ctx.fillStyle = s.c;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r*(0.5+a),0,6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  drawHUD(ctx,this);
+
+  if(this.paused){
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.62)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.fillStyle='#f2c14e'; ctx.font='900 60px Trebuchet MS, sans-serif';
+    ctx.fillText('ПАУЗА', W/2, H/2-6);
+    ctx.fillStyle='#c9cfe0'; ctx.font='600 16px Trebuchet MS, sans-serif';
+    ctx.fillText('Натисни «Пауза» ще раз, щоб продовжити', W/2, H/2+36);
+    ctx.font='600 13px Trebuchet MS, sans-serif'; ctx.fillStyle='#8e96ad';
+    ctx.fillText('або два швидкі дотики по арені', W/2, H/2+60);
+    ctx.restore();
+  }
+  if(this.over && this.roundState==='matchover'){
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.42)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.fillStyle='#f2c14e'; ctx.font='900 40px Trebuchet MS, sans-serif';
+    ctx.fillText('МАТЧ ЗАВЕРШЕНО', W/2, H/2-40);
+    ctx.fillStyle='#eaf2ff'; ctx.font='700 22px Trebuchet MS, sans-serif';
+    ctx.fillText('«↻ Заново» — кнопка внизу екрана', W/2, H/2+6);
+    ctx.font='600 15px Trebuchet MS, sans-serif'; ctx.fillStyle='#9aa3bb';
+    ctx.fillText('або затисни арену — відкриється початкове вікно', W/2, H/2+34);
+    ctx.restore();
+  }
+};
+
+/* ---------------- main loop ---------------- */
+var last = performance.now();
+function frame(now){
+  var dt = Math.min(0.033, (now-last)/1000);
+  last = now;
+  game.update(dt);
+  game.render();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- controls ---------------- */
+var CTRL_DEFS = [
+  {id:'left',   label:'◀',               short:'◀',        cls:'mv', hold:true},
+  {id:'right',  label:'▶',               short:'▶',        cls:'mv', hold:true},
+  {id:'jump',   label:'↑ Стрибок',       short:'↑',        cls:'mv', hold:true, action:'jump'},
+  {id:'crouch', label:'↓ Присід',        short:'↓',        cls:'mv', hold:true},
+  {id:'block',  label:'🛡 Блок',          short:'🛡',        cls:'mv', hold:true},
+  {id:'jab',    label:'Джеб',            short:'Джеб',      cls:'hit'},
+  {id:'punchS', label:'Сильний',         short:'Сильн.',    cls:'hit'},
+  {id:'upper',  label:'Аперкот',         short:'Аперк.',    cls:'hit'},
+  {id:'punchL', label:'Низький',         short:'Низьк.',    cls:'hit'},
+  {id:'kickL',  label:'З ноги',          short:'Нога',      cls:'hit'},
+  {id:'kickS',  label:'Сильний\nногою',  short:'Сильн.н',   cls:'hit'},
+  {id:'kickLow',label:'Низький\nногою',  short:'Низ.н',     cls:'hit'},
+  {id:'round',  label:'Вертушка',        short:'Верт.',     cls:'hit'},
+  {id:'jumpkick',label:'Стрибок-\nудар', short:'Стриб.у',   cls:'hit'},
+  {id:'knee',   label:'Коліно',          short:'Коліно',    cls:'hit'},
+  {id:'elbow',  label:'Лікоть',          short:'Лікоть',    cls:'hit'},
+  {id:'head',   label:'Головою',         short:'Голов.',    cls:'hit'},
+  {id:'sweep',  label:'Підсічка',        short:'Підсіч.',   cls:'hit'},
+  {id:'throw',  label:'Кидок',           short:'Кидок',     cls:'hit'},
+  {id:'special',label:'Спецприйом',      short:'Спец.',     cls:'sp'},
+  {id:'weapon', label:'Зброя',           short:'Зброя',     cls:'wp'}
+];
+
+var padEls = {};
+var LAYOUT = 'land';
+var lastLabelMode = null;
+var userLocked = false;
+
+function isLand(){ return document.documentElement.classList.contains('land'); }
+// feed the real (visible) viewport size to CSS so the arena/controls always fit the screen
+function setVV(){
+  var h = window.innerHeight || 0, w = window.innerWidth || 0;
+  var r = document.documentElement.style;
+  if(h > 0) r.setProperty('--vh', (h/100) + 'px');
+  if(w > 0) r.setProperty('--vw', (w/100) + 'px');
+}
+// ---- how far the host app (chat / browser toolbar) covers the top ----
+// opened inside an in-app viewer or a frame, the toolbar sits ON TOP of the page,
+// so the whole game is pushed down by a safe offset (the player can change it in the menu)
+var SAFE_AUTO = (function(){
+  var ua = '', frame = false;
+  try{ ua = navigator.userAgent || ''; }catch(e){}
+  try{ frame = (window.self !== window.top); }catch(e){ frame = true; }
+  var app = /(TeraBox|; wv\)|FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Snapchat|Twitter)/i.test(ua);
+  return (frame || app);
+})();
+var safeUser = null;            // null = automatic
+function applySafe(){
+  var v = (safeUser === null) ? (SAFE_AUTO ? 92 : 0) : safeUser;
+  document.documentElement.style.setProperty('--safeTop', v + 'px');
+}
+// natural height of the player button blocks — the arena gets the rest of the screen
+function measurePad(){
+  var pad = document.getElementById('pad');
+  if(!pad) return;
+  var cs, kids, i, k, r, h = 0, n = 0;
+  try{ cs = getComputedStyle(pad); }catch(e){ return; }
+  kids = pad.children;
+  for(i=0;i<kids.length;i++){
+    k = kids[i];
+    if(!k || k.style.display === 'none') continue;
+    if(k.className && String(k.className).indexOf('padsep') >= 0) continue;
+    r = k.getBoundingClientRect();
+    if(r.height > 0){ h += r.height; n++; }
+  }
+  if(!n) return;
+  var gap = parseFloat(cs.rowGap || cs.gap) || 0;
+  var pv = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  var nat = Math.round(h + gap * (n - 1) + pv);
+  if(nat > 0) document.documentElement.style.setProperty('--padNat', nat + 'px');
+}
+// True when the page is shown in a SHORT, WIDE box (e.g. an in-app preview window)
+// while the device itself is a portrait phone -> we keep the game vertical instead
+// of flipping to the wide landscape layout.
+function isSqueezed(){
+  var h = window.innerHeight || 0, w = window.innerWidth || 0;
+  if(h <= 0 || w <= 0) return false;
+  var sw = 0, sh = 0;
+  try{ sw = screen.width || 0; sh = screen.height || 0; }catch(e){}
+  if(!sw || !sh){ return false; }
+  var long = Math.max(sw, sh), portraitDevice = (sh >= sw);
+  return portraitDevice && w < long*0.75 && h < long*0.62 && w > h*1.15;
+}
+var tipClosed = false;
+function tipCheck(){
+  var t = document.getElementById('tip');
+  if(!t) return;
+  var ov = document.getElementById('overlay');
+  var menuOpen = ov ? !ov.classList.contains('hidden') : false;
+  t.classList.toggle('hidden', tipClosed || !document.documentElement.classList.contains('sq') || !menuOpen);
+}
+function measureTop(){
+  var h = 0, els = document.querySelectorAll('.corner');
+  for(var i=0;i<els.length;i++){
+    var b = els[i].getBoundingClientRect();
+    if(b.height > h) h = b.height;
+  }
+  document.documentElement.style.setProperty('--topH', Math.round(h + 14) + 'px');
+}
+function syncView(){
+  setVV();
+  applySafe();
+  measureTop();
+  measurePad();
+  var sq = isSqueezed();
+  document.documentElement.classList.toggle('sq', sq);
+  // screen too small for everything? then the game can be pulled (dragged) up/down
+  // instead of hiding buttons under the system / browser bar
+  var app = document.getElementById('app');
+  if(app && !sq){
+    var over = false;
+    try{ over = app.scrollHeight > app.clientHeight + 2; }catch(e){}
+    document.documentElement.classList.toggle('canscroll', over);
+  } else {
+    document.documentElement.classList.remove('canscroll');
+  }
+  refreshTopLabels();
+  tipCheck();
+  return sq;
+}
+setVV(); syncView();
+// the top button bar can re-wrap (emoji/fonts load, rotation...) — keep the reserved
+// space above the arena in sync so the bar never covers the arena
+(function(){
+  function remeasure(){
+    var h = 0, els = document.querySelectorAll('.corner');
+    for(var i=0;i<els.length;i++){ var b = els[i].getBoundingClientRect(); if(b.height > h) h = b.height; }
+    if(h <= 0) return;
+    var v = Math.round(h + 14) + 'px';
+    if(document.documentElement.style.getPropertyValue('--topH') !== v){
+      document.documentElement.style.setProperty('--topH', v);
+    }
+    measurePad();
+  }
+  try{
+    if(window.ResizeObserver){
+      var ro = new ResizeObserver(remeasure);
+      var els = document.querySelectorAll('.corner');
+      for(var i=0;i<els.length;i++) ro.observe(els[i]);
+      var pl = document.querySelectorAll('.pside');
+      for(var j=0;j<pl.length;j++) ro.observe(pl[j]);
+    }
+  }catch(e){}
+  try{
+    if(document.fonts && document.fonts.ready && document.fonts.ready.then){
+      document.fonts.ready.then(function(){ setTimeout(remeasure, 80); });
+    }
+  }catch(e){}
+  window.addEventListener('load', function(){ setTimeout(remeasure, 60); });
+})();
+function labelMode(){
+  if(document.documentElement.classList.contains('sq')) return 'full';
+  if(!isLand()) return (window.innerWidth >= 520 ? 'full' : 'short');
+  return (window.innerWidth >= 1000 ? 'full' : 'short');
+}
+function labelFor(d){ return labelMode()==='full' ? d.label : (d.short || d.label); }
+
+function guessLayout(){
+  // pure aspect-ratio test: taller than wide -> portrait, else landscape
+  return (window.innerWidth > window.innerHeight) ? 'land' : 'port';
+}
+function setLayout(l, rebuild){
+  LAYOUT = l;
+  document.documentElement.classList.toggle('land', l==='land');
+  refreshTopLabels();
+  lastLabelMode = labelMode();
+  if(rebuild && typeof game!=='undefined' && game){
+    buildPad(0); buildPad(1); renderPad(); refreshPadLabels();
+  }
+}
+
+function buildPad(side){
+  var el = document.getElementById(side===0?'padP1':'padP2');
+  el.innerHTML = '';
+  var lbl = document.createElement('div');
+  lbl.className = 'plabel';
+  lbl.innerHTML = 'Гравець ' + (side+1) + ' — <b>' + (game? (side===0?game.p1.char.name:game.p2.char.name) : '') + '</b>';
+  el.appendChild(lbl);
+  padEls[side] = {};
+  CTRL_DEFS.forEach(function(d){
+    var b = document.createElement('button');
+    b.className = 'mbtn ' + d.cls;
+    b.innerHTML = labelFor(d).replace('\n','<br>');
+    b.dataset.id = d.id;
+    el.appendChild(b);
+    padEls[side][d.id] = b;
+    var f = (side===0)?game.p1:game.p2;
+    function down(e){
+      e.preventDefault();
+      if(!f.isCPU && game.roundState==='fight' && !game.paused) press(side, d.id, true);
+      b.classList.add('act');
+    }
+    function up(e){
+      e.preventDefault();
+      b.classList.remove('act');
+      if(!f.isCPU) press(side, d.id, false);
+    }
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointerleave', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  });
+}
+
+function press(side, id, down){
+  var f = (side===0)?game.p1:game.p2;
+  if(down){
+    switch(id){
+      case 'left': f.input.left = true; break;
+      case 'right': f.input.right = true; break;
+      case 'jump': if(f.canAct() && f.onGround){ f.vy = -JUMP_V; f.onGround=false; f.state='jump'; Sound.play('jump'); } break;
+      case 'crouch': f.input.down = true; break;
+      case 'block': f.input.block = true; break;
+      default:
+        if(f.canAct() && game.roundState==='fight' && !game.paused){ f.startMove(id); }
+    }
+  } else {
+    switch(id){
+      case 'left': f.input.left = false; break;
+      case 'right': f.input.right = false; break;
+      case 'crouch': f.input.down = false; break;
+      case 'block': f.input.block = false; break;
+    }
+  }
+}
+
+/* helper on Fighter used by AI */
+Fighter.prototype.doAttack = function(id){ this.startMove(id); };
+
+/* ---------------- keyboard (desktop bonus) ---------------- */
+var KEYMAP1 = {KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'crouch',KeyQ:'block',
+  KeyJ:'jab',KeyK:'punchS',KeyU:'upper',KeyI:'punchL',KeyL:'kickL',KeyO:'kickS',
+  KeyP:'kickLow',KeyH:'round',KeyN:'jumpkick',KeyM:'knee',KeyY:'elbow',KeyT:'head',
+  KeyG:'sweep',KeyF:'throw',KeyR:'special',KeyV:'weapon'};
+var KEYMAP2 = {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'crouch',Slash:'block',
+  Numpad1:'jab',Numpad2:'punchS',Numpad3:'upper',Numpad4:'punchL',Numpad5:'kickL',Numpad6:'kickS',
+  Numpad7:'kickLow',Numpad8:'round',Numpad9:'jumpkick',Numpad0:'knee',Comma:'elbow',Period:'head',
+  Semicolon:'sweep',Quote:'throw',BracketLeft:'special',BracketRight:'weapon'};
+
+window.addEventListener('keydown', function(e){
+  if(e.repeat) return;
+  if(e.code==='Escape'){ togglePause(); return; }
+  var m1 = KEYMAP1[e.code], m2 = KEYMAP2[e.code];
+  if(m1 && !game.p1.isCPU){ e.preventDefault(); press(0,m1,true); }
+  if(m2 && !game.p2.isCPU){ e.preventDefault(); press(1,m2,true); }
+});
+window.addEventListener('keyup', function(e){
+  var m1 = KEYMAP1[e.code], m2 = KEYMAP2[e.code];
+  if(m1 && !game.p1.isCPU) press(0,m1,false);
+  if(m2 && !game.p2.isCPU) press(1,m2,false);
+});
+
+/* ---------------- pad visibility ---------------- */
+function renderPad(){
+  var m = (game && game.mode) ? game.mode : 'pvp';
+  var p1El = document.getElementById('padP1');
+  var p2El = document.getElementById('padP2');
+  var take = document.getElementById('takeover');
+  // both players' button blocks stay on the screen in every mode
+  p1El.style.display = '';
+  p2El.style.display = '';
+  take.style.display = (m==='cpu') ? 'flex' : 'none';
+  p1El.classList.toggle('isCPU', !!(game && game.p1.isCPU));
+  p2El.classList.toggle('isCPU', !!(game && game.p2.isCPU));
+  var bm = document.getElementById('btnMode');
+  if(bm){ bm.textContent = MODE_LABEL[m]; bm.title = MODE_TITLE[m]; }
+  document.documentElement.classList.toggle('solo', m==='pvc');
+  document.documentElement.classList.toggle('bots', m==='cpu');
+  refreshPadLabels();
+  if(typeof refreshTopLabels === 'function') refreshTopLabels();
+}
+function refreshPadLabels(){
+  if(typeof game==='undefined' || !game || !game.p1) return;
+  var l1 = document.querySelector('#padP1 .plabel');
+  var l2 = document.querySelector('#padP2 .plabel');
+  var box = document.getElementById('padP1');
+  var w = box ? box.getBoundingClientRect().width : 999;
+  var tiny = (w > 0 && w < 240);   // narrow side-by-side blocks (two players on one phone)
+  var n1 = (game.p1.isCPU) ? (tiny ? '🤖 Г1 — ' : '🤖 Комп\u2019ютер — ') : (tiny ? 'Г1 — ' : 'Гравець 1 — ');
+  var n2 = (game.p2.isCPU) ? (tiny ? '🤖 Г2 — ' : '🤖 Комп\u2019ютер — ') : (tiny ? 'Г2 — ' : 'Гравець 2 — ');
+  if(l1) l1.innerHTML = n1 + '<b>'+game.p1.char.name+'</b>';
+  if(l2) l2.innerHTML = n2 + '<b>'+game.p2.char.name+'</b>';
+}
+
+/* ---------------- UI wiring ---------------- */
+var overlay = document.getElementById('overlay');
+var ovBox = document.getElementById('ovBox');
+var uiSel = { mode:'pvp', c1:0, c2:1 };
+
+function openMenu(showStart){
+  var html = '';
+  html += '<h1>СКЕЛЕТИ ТУРНІР</h1>';
+  html += '<p>Двобій у стилі NES Tournament Fighters — два повністю анімовані скелети-бійці.</p>';
+  html += '<p class="rulesline">Правила: <b>турнір на 100 раундів</b>, у раунді — до <b>3 падінь</b> (хто поклав суперника тричі — бере раунд), сили бійців <b>×11</b> — треба приблизно в 11 разів більше влучань.</p>';
+  html += '<h2>Відступ зверху</h2>';
+  html += '<p>Якщо верхні кнопки закриває панель браузера чи чату — зсуньте гру нижче.</p>';
+  html += '<div class="optrow" id="safeRow">';
+  html += '<button class="opt" data-safe="-1">Авто</button>';
+  html += '<button class="opt" data-safe="0">Нема</button>';
+  html += '<button class="opt" data-safe="48">Трохи</button>';
+  html += '<button class="opt" data-safe="92">Більше</button>';
+  html += '<button class="opt" data-safe="140">Багато</button>';
+  html += '</div>';
+  html += '<h2>Режим бою</h2><div class="optrow" id="modeRow">';
+  html += '<button class="opt'+(uiSel.mode==='cpu'?' sel':'')+'" data-mode="cpu">Комп\u2019ютер проти комп\u2019ютера</button>';
+  html += '<button class="opt'+(uiSel.mode==='pvp'?' sel':'')+'" data-mode="pvp">Людина проти людини</button>';
+  html += '<button class="opt'+(uiSel.mode==='pvc'?' sel':'')+'" data-mode="pvc">Людина проти комп\u2019ютера</button>';
+  html += '</div>';
+  html += '<div class="optrow" id="actRow">';
+  html += '<button class="opt" id="mReset">↻ Заново (з нуля)</button>';
+  html += '<button class="opt" id="mFull">⛶ На весь екран</button>';
+  html += '<button class="opt" id="mLand">▭ Ландшафт</button>';
+  html += '<button class="opt" id="mPort">▯ Портрет</button>';
+  html += '<button class="opt" id="mAuto">🔄 Авто</button>';
+  html += '</div>';
+  html += '<button class="go" id="goBtn2">ПОЧАТИ БІЙ</button>';
+  html += '<h2>Боєць Гравця 1</h2><div class="charrow" id="c1Row">'+charChips('c1')+'</div>';
+  html += '<h2>Боєць Гравця 2</h2><div class="charrow" id="c2Row">'+charChips('c2')+'</div>';
+  html += '<button class="go" id="goBtn">ПОЧАТИ БІЙ</button>';
+  html += '<h2>Передати гру далі</h2>';
+  html += '<p>Уся гра — це <b>один файл HTML</b>, інтернет для нього не потрібен. Можна зберегти <b>як файл</b> («<b>' + GAME_FILE + '</b>» → папка «Завантаження»), <b>як звичайний текст</b> («<b>' + GAME_TXT + '</b>», його легко пересилати й закидати в хмару), або скопіювати код у буфер.</p>';
+  html += '<div class="optrow" id="shareRow">';
+  html += '<button class="opt" id="shCopy">⧉ Скопіювати код гри</button>';
+  html += '<button class="opt" id="shView">👁 Показати код на екрані</button>';
+  html += '<button class="opt" id="shSave">⬇ Зберегти файл (.html)</button>';
+  html += '<button class="opt" id="shText">🅃 Зберегти код текстом (.txt)</button>';
+  html += '<button class="opt" id="shShare">📤 Поділитися</button>';
+  html += '</div>';
+  html += '<div id="shOut" class="hidden"><textarea id="shTxt" readonly spellcheck="false"></textarea><p id="shMsg">Якщо автокопіювання не спрацювало — торкніться поля, виділіть усе й натисніть «Копіювати».</p></div>';
+  html += '<div class="hint">';
+  html += '<b>Порада:</b> якщо верхні кнопки не слухаються — панель браузера чи чату перекриває їх. Тоді користуйтеся <b>рядком кнопок унизу</b> (він завжди вільний) або цим вікном. Ще: <b>два швидкі дотики</b> по арені чи по проміжку між блоками — пауза, <b>довге натискання</b> — це вікно.<br>';
+  html += '<b>Порада 2:</b> щоб гра зайняла весь екран телефона, відкрийте файл у браузері (Chrome) і натисніть «⛶ Екран».<br>';
+  html += '<b>Порада 3:</b> мало місця між кнопками гравців? Потягни смужку «<b>вікно бою</b>» під ареною вгору — вікно бою стане меншим, а смуга між кнопками ширшою (подвійний дотик — повернути як було).<br>';
+  html += '<b>Порада 4:</b> кнопки «▭ Ландшафт / ▯ Портрет» (зверху і внизу) не лише міняють розкладку — вони ще й <b>повертають екран телефона</b> (для цього увімкнеться повний екран).<br>';
+  html += '<b>Порада 5:</b> кнопка «<b>⬇</b>» у нижньому рядку (він <b>вище</b> системних кнопок Android) зберігає <b>файл гри</b> у папку «<b>Завантаження</b>» (назва: «' + GAME_FILE + '»). Якщо завантаження у цій програмі заблоковане — натисніть «👁 Показати код на екрані» і скопіюйте його вручну.<br>';
+  html += 'Керування: кнопки внизу екрана (кожен удар — окрема кнопка).<br>';
+  html += 'Клавіатура: Гравець 1 — A/D рух, W стрибок, S присід, Q блок, J/K/U/I/L/O/P/H/N/M/Y/T/G/F/R/V удари. ';
+  html += 'Гравець 2 — стрілки, <b>/</b> блок, цифри на NumPad.</div>';
+  ovBox.innerHTML = html;
+  overlay.classList.remove('hidden');
+  document.documentElement.classList.add('menuopen');
+  tipCheck();
+
+  Array.prototype.forEach.call(ovBox.querySelectorAll('#modeRow .opt'), function(b){
+    b.onclick = function(){ uiSel.mode = b.dataset.mode; refreshMenuSel(); };
+  });
+  Array.prototype.forEach.call(ovBox.querySelectorAll('#safeRow .opt'), function(b){
+    b.onclick = function(){
+      var v = parseInt(b.dataset.safe, 10);
+      safeUser = (v < 0) ? null : v;
+      applySafe(); refreshMenuSel(); syncView(); relayout();
+    };
+  });
+  Array.prototype.forEach.call(ovBox.querySelectorAll('.chip'), function(b){
+    b.onclick = function(){
+      var key = b.dataset.slot; uiSel[key] = parseInt(b.dataset.idx,10);
+      refreshMenuSel();
+    };
+  });
+  document.getElementById('goBtn').onclick = function(){
+    applyMenuSelection();
+    overlay.classList.add('hidden');
+    document.documentElement.classList.remove('menuopen');
+    setTimeout(function(){ if(typeof fitKeys === 'function') fitKeys(); }, 0);
+    tipCheck();
+  };
+  var gb2 = document.getElementById('goBtn2');
+  if(gb2) gb2.onclick = document.getElementById('goBtn').onclick;
+  var sc = document.getElementById('shCopy'), ss = document.getElementById('shSave'), sh = document.getElementById('shShare');
+  var st = document.getElementById('shText');
+  var sv = document.getElementById('shView');
+  if(sc) sc.onclick = function(ev){ ev.preventDefault(); doCopyCode(true); };
+  if(sv) sv.onclick = function(ev){ ev.preventDefault(); showCodePanel('Тут увесь код гри. Торкніться поля, виділіть усе й скопіюйте — так файл можна зберегти навіть там, де завантаження заборонені.'); };
+  if(ss) ss.onclick = function(ev){ ev.preventDefault(); saveGameFile(); };
+  if(st) st.onclick = function(ev){ ev.preventDefault(); saveTextFile(); };
+  if(sh){
+    if(navigator.share) sh.onclick = function(ev){ ev.preventDefault(); shareGame(); };
+    else sh.style.display = 'none';
+  }
+  /* те саме керування просто з початкового вікна */
+  [['mReset','btnReset'],['mFull','btnFull'],['mLand','segLand'],['mPort','segPort'],['mAuto','segAuto']].forEach(function(p){
+    var el = document.getElementById(p[0]), t = document.getElementById(p[1]);
+    if(el && t) el.onclick = function(ev){ ev.preventDefault(); try{ t.click(); }catch(e){} };
+  });
+  refreshMenuSel();
+}
+function charChips(slot){
+  var out = '';
+  CHARS.forEach(function(c,i){
+    var sel = (uiSel[slot]===i);
+    out += '<button class="chip'+(sel?' sel':'')+'" data-slot="'+slot+'" data-idx="'+i+'">';
+    out += '<span class="dot" style="background:'+c.band+'"></span>'+c.name+'</button>';
+  });
+  return out;
+}
+function refreshMenuSel(){
+  Array.prototype.forEach.call(ovBox.querySelectorAll('#modeRow .opt'), function(b){
+    b.classList.toggle('sel', b.dataset.mode===uiSel.mode);
+  });
+  var sv = (safeUser === null) ? -1 : safeUser;
+  Array.prototype.forEach.call(ovBox.querySelectorAll('#safeRow .opt'), function(b){
+    b.classList.toggle('sel', parseInt(b.dataset.safe,10) === sv);
+  });
+  Array.prototype.forEach.call(ovBox.querySelectorAll('.chip'), function(b){
+    b.classList.toggle('sel', parseInt(b.dataset.idx,10)===uiSel[b.dataset.slot]);
+  });
+}
+function applyMenuSelection(){
+  game.p1.char = CHARS[uiSel.c1];
+  game.p2.char = CHARS[uiSel.c2];
+  game.setMode(uiSel.mode);
+  game.startRound(true);
+  refreshPadLabels();
+}
+
+function togglePause(){
+  game.paused = !game.paused;
+  refreshTopLabels();
+  document.getElementById('btnPause').classList.toggle('on', game.paused);
+}
+
+/* ---------------- boot ---------------- */
+setLayout(isSqueezed() ? 'port' : guessLayout(), false);
+game = new Game();
+game.setMode('pvp');
+buildPad(0); buildPad(1);
+renderPad();
+game.startRound(true);
+
+// show menu first
+openMenu(true);
+// keep game paused behind menu
+
+// apply a sensible default immediately behind the menu
+applyMenuSelection();
+game.paused = true;
+
+// but menu is open; when closed we unpause
+var goBtnWatch = setInterval(function(){
+  if(overlay.classList.contains('hidden')){
+    game.paused = false;
+    refreshTopLabels();
+    clearInterval(goBtnWatch);
+  }
+}, 120);
+
+document.getElementById('btnPause').onclick = togglePause;
+/* «↻ Заново» — restarts from the very first tap (a finger that also
+   slides a little still counts as a tap, and it answers right away) */
+(function(){
+  var b = document.getElementById('btnReset');
+  if(!b) return;
+  var last = 0;
+  function doReset(ev){
+    if(ev && ev.cancelable) ev.preventDefault();
+    if(Date.now() - last < 450) return;
+    last = Date.now();
+    game.paused = false;
+    try{ game.startRound(true); }catch(e){}
+    refreshTopLabels();
+    flash('Бій почався заново — рахунок і раунд з нуля');
+  }
+  b.onclick = null;
+  b.addEventListener('click', doReset);
+  b.addEventListener('touchend', doReset, {passive:false});
+})();
+document.getElementById('btnMode').onclick = function(){
+  var i = GAMEMODES.indexOf(game.mode);
+  var next = GAMEMODES[(i+1)%GAMEMODES.length];
+  uiSel.mode = next;
+  game.setMode(next);
+  refreshPadLabels();
+};
+document.getElementById('btnChars').onclick = function(){
+  uiSel.c1 = CHARS.indexOf(game.p1.char);
+  uiSel.c2 = CHARS.indexOf(game.p2.char);
+  uiSel.mode = game.mode;
+  openMenu(false);
+  game.paused = true;
+};
+document.getElementById('btnSound').onclick = function(){
+  var on = Sound.toggle();
+  this.classList.toggle('on', on);
+  refreshTopLabels();
+};
+/* ---- switching portrait / landscape really turns the phone screen ----
+   (the browser can fix the screen orientation only in full screen) */
+function flash(msg){
+  var el = document.getElementById('flash');
+  if(!el){ el = document.createElement('div'); el.id = 'flash'; document.body.appendChild(el); }
+  el.textContent = msg;
+  el.classList.add('on');
+  if(flash._t) clearTimeout(flash._t);
+  flash._t = setTimeout(function(){ el.classList.remove('on'); }, 2200);
+}
+
+/* ---- «передати гру далі»: уся гра — один файл HTML ---- */
+function gameSource(){
+  var root = document.documentElement.cloneNode(true);
+  var f = root.querySelector('#flash'); if(f && f.parentNode) f.parentNode.removeChild(f);
+  var ov = root.querySelector('#ovBox'); if(ov) ov.innerHTML = '';
+  ['padP1','padP2'].forEach(function(id){ var e = root.querySelector('#'+id); if(e) e.innerHTML = ''; });
+  var tt = root.querySelector('#shTxt'); if(tt) tt.innerHTML = '';
+  var so = root.querySelector('#shOut'); if(so) so.className = 'hidden';
+  root.removeAttribute('style');
+  root.className = 'notranslate';
+  return '<!DOCTYPE html>\n' + root.outerHTML;
+}
+function copyText(txt){
+  var ok = false, ta = null;
+  try{
+    ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly','');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ ta.setSelectionRange(0, txt.length); }catch(e){}
+    ok = !!(document.execCommand && document.execCommand('copy'));
+  }catch(e){ ok = false; }
+  try{ if(ta && ta.parentNode) ta.parentNode.removeChild(ta); }catch(e){}
+  try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt); }catch(e){}
+  return ok;
+}
+function showCodePanel(msg){
+  var out = document.getElementById('shOut'), txt = document.getElementById('shTxt'), m = document.getElementById('shMsg');
+  if(!out || !txt) return;
+  txt.value = gameSource();
+  if(m && msg) m.textContent = msg;
+  out.classList.remove('hidden');
+  try{ txt.focus(); txt.select(); }catch(e){}
+}
+function doCopyCode(withPanel){
+  var src = gameSource();
+  if(copyText(src)){
+    flash('Код гри скопійовано (' + Math.round(src.length/1024) + ' КБ) — вставте його в чат');
+    return true;
+  }
+  if(withPanel) showCodePanel('Автокопіювання не спрацювало — торкніться поля, виділіть усе й натисніть «Копіювати».');
+  flash('Скопіювати сам не зміг — код відкрито у вікні, скопіюйте вручну');
+  return false;
+}
+function saveBlob(src, name, mime){
+  try{
+    var blob = new Blob([src], {type: mime});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 1500);
+    flash('Файл «' + name + '» збережено — шукайте в папці «Завантаження». Якщо файл не з\'явився, натисніть ☰ → «👁 Показати код на екрані»');
+    return true;
+  }catch(e){ return false; }
+}
+function saveGameFile(){
+  var src = gameSource();
+
+  function fallback(){
+    if(saveBlob(src, GAME_FILE, 'text/html;charset=utf-8')) return;
+    if(!document.getElementById('shOut')) openMenu(false);
+    showCodePanel('Завантажити файл не вдалося — скопіюйте код із поля нижче.');
+  }
+
+  // якщо браузер уміє питати місце збереження — одразу підставляємо нашу назву
+  try{
+    if(window.showSaveFilePicker){
+      window.showSaveFilePicker({
+        suggestedName: GAME_FILE,
+        types: [{description:'Гра HTML', accept:{'text/html':['.html']}}]
+      }).then(function(h){
+        return h.createWritable();
+      }).then(function(w){
+        return w.write(new Blob([src], {type:'text/html'})).then(function(){ return w.close(); });
+      }).then(function(){
+        flash('Файл «' + GAME_FILE + '» збережено');
+      }).catch(function(err){
+        if(err && (err.name === 'AbortError')) return;   // гравець сам передумав
+        fallback();
+      });
+      return;
+    }
+  }catch(e){}
+  fallback();
+}
+/* той самий код, але як звичайний текст: зручно пересилати, копіювати,
+   закидати в хмару. Перейменуйте .txt на .html — і файл знову грає. */
+function textVersion(){
+  return '<!-- Гра «Скелети Турнір» — код звичайним текстом.\n' +
+         '     Щоб грати: збережіть цей файл з розширенням .html замість .txt\n' +
+         '     і відкрийте у браузері Chrome. Переклад сторінки вимкніть. -->\n' + gameSource();
+}
+function saveTextFile(){
+  saveBlob(textVersion(), GAME_TXT, 'text/plain;charset=utf-8');
+}
+function shareGame(){
+  try{
+    var src = gameSource(), file = null, pr = null;
+    try{ file = new File([src], GAME_FILE, {type:'text/html'}); }catch(e){}
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){
+      pr = navigator.share({title:'Скелети Турнір', text:'Гра «Скелети Турнір» — один файл HTML', files:[file]});
+    }else{
+      copyText(src);
+      pr = navigator.share({title:'Скелети Турнір', text:'Гра «Скелети Турнір» — один файл HTML. Код уже в буфері обміну.'});
+    }
+    if(pr && pr.catch) pr.catch(function(){});
+  }catch(e){
+    if(copyText(gameSource())) flash('Код гри скопійовано — вставте його в чат');
+    else flash('Поділитися не вдалося — спробуйте «Зберегти файл»');
+  }
+}
+function lockOrient(l){
+  var need = (l === 'land') ? 'landscape' : 'portrait';
+  var so = null;
+  try{ so = screen.orientation; }catch(e){}
+  if(!so || !so.lock){ flash('Сам повернути екран не можу — поверніть телефон руками'); return; }
+  var go = function(){
+    try{
+      var q = so.lock(need);
+      if(q && q.then){
+        q.then(function(){ flash(l==='land' ? 'Екран повернуто: ландшафт' : 'Екран повернуто: портрет'); })
+         .catch(function(){ flash('Поверніть телефон руками — фіксація недоступна'); });
+      }
+    }catch(e){ flash('Поверніть телефон руками'); }
+  };
+  var fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if(!fs){
+    var el = document.documentElement;
+    var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(rq){
+      try{
+        var p = rq.call(el);
+        if(p && p.then){ p.then(go).catch(function(){ flash('Дозвольте повний екран — і екран повернеться'); }); return; }
+      }catch(e){}
+    }
+  }
+  go();
+}
+function unlockOrient(){
+  userLocked = false;
+  if(typeof markLay === 'function') markLay();
+  try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+  flash('Автоповорот увімкнено — крутіть телефон як хочете');
+}
+/* ---- top bar: one row that never falls off the screen ----
+   try the wide captions first, and if they would wrap -> keep icons only */
+function topRowWraps(){
+  var c = document.querySelector('.corner');
+  if(!c) return false;
+  var t = null;
+  for(var i=0;i<c.children.length;i++){
+    var e = c.children[i];
+    if(getComputedStyle(e).display === 'none') continue;
+    var y = Math.round(e.getBoundingClientRect().top);
+    if(t === null) t = y; else if(Math.abs(y - t) > 4) return true;
+  }
+  return false;
+}
+function isNarrow(){ return topRowWraps(); }
+function setTopLabels(n){
+  n = !!n;
+  function txt(id, t){ var e = document.getElementById(id); if(e && e.textContent !== t) e.textContent = t; }
+  function lbl(id, t){ var e = document.querySelector('#' + id + ' .lbl'); if(e && e.textContent !== t) e.textContent = t; }
+  var paused = (typeof game !== 'undefined' && game) ? !!game.paused : false;
+  txt('btnPause', paused ? (n ? '▶' : '▶ Продовжити') : (n ? '⏸' : '⏸ Пауза'));
+  txt('btnReset', n ? '↻' : '↻ Заново');
+  txt('btnChars', n ? '👥' : '👥 Бійці');
+  var snd = (typeof Sound !== 'undefined' && Sound.isOn) ? Sound.isOn() : true;
+  txt('btnSound', snd ? (n ? '🔊' : '🔊 Звук') : (n ? '🔇' : '🔇 Звук'));
+  var fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  txt('btnFull', fsOn ? (n ? '⛶' : '⛶ Вікно') : (n ? '⛶' : '⛶ Екран'));
+  txt('qPause', paused ? '▶' : '⏸');
+  lbl('segLand', n ? '' : ' Ландшафт');
+  lbl('segPort', n ? '' : ' Портрет');
+  lbl('segAuto', n ? '' : ' Авто');
+}
+function refreshTopLabels(){
+  setTopLabels(false);
+  if(topRowWraps()) setTopLabels(true);   // only icons -> one row again
+  markLay();
+}
+/* ---- the three screen buttons: each one really turns the phone screen ----
+   (the browser can fix the screen orientation only in full screen) */
+function markLay(){
+  var auto = !userLocked;
+  var a = document.getElementById('segLand'), b = document.getElementById('segPort'), c = document.getElementById('segAuto');
+  if(a) a.classList.toggle('on', !auto && LAYOUT === 'land');
+  if(b) b.classList.toggle('on', !auto && LAYOUT === 'port');
+  if(c) c.classList.toggle('on', auto);
+  var qa = document.getElementById('qLand'), qb = document.getElementById('qPort'), qc = document.getElementById('qAuto');
+  if(qa) qa.classList.toggle('on', !auto && LAYOUT === 'land');
+  if(qb) qb.classList.toggle('on', !auto && LAYOUT === 'port');
+  if(qc) qc.classList.toggle('on', auto);
+  fitKeys();
+}
+/* високий телефон — кнопки бійців закінчуються вище запасного рядка;
+   низький — трохи зменшуємо клавіші, щоб усе вмістилося і нічого не накривалося */
+function fitKeys(){
+  var root = document.documentElement;
+  try{ root.style.removeProperty('--kmin'); }catch(e){}
+  root.classList.remove('qhide');
+  if(LAYOUT !== 'port') return;
+  var pad = document.getElementById('pad');
+  if(!pad) return;
+  var cs = getComputedStyle(pad);
+  var budget = pad.getBoundingClientRect().height - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  if(!(budget > 40)) return;
+  var side = pad.querySelector('.pside');
+  if(!side) return;
+  var over = side.getBoundingClientRect().height - budget;
+  if(over > 1){
+    var k = side.querySelector('.mbtn');
+    var nat = k ? k.getBoundingClientRect().height : 0;
+    if(nat > 0){
+      var nr = Math.round((nat - over / 7) * 10) / 10;
+      if(nr < 19) nr = 19;
+      if(nr < nat) root.style.setProperty('--kmin', nr + 'px');
+    }
+  }
+  /* на дуже низькому екрані рядок сховав би клавіші — краще прибрати його (верхні кнопки й ☰ лишаються) */
+  var q = document.getElementById('quick');
+  if(q && getComputedStyle(q).display !== 'none'){
+    var qr = q.getBoundingClientRect();
+    if(qr.height > 0 && side.getBoundingClientRect().bottom > qr.top + 2) root.classList.add('qhide');
+  }
+}
+/* запасні кнопки внизу роблять те саме, що й верхні */
+(function(){
+  [['qPause','btnPause'],['qReset','btnReset'],['qMenu','btnChars'],['qFull','btnFull'],
+   ['qLand','segLand'],['qPort','segPort'],['qAuto','segAuto']].forEach(function(pair){
+    var q = document.getElementById(pair[0]), t = document.getElementById(pair[1]);
+    if(!q || !t) return;
+    q.addEventListener('click', function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      try{ t.click(); }catch(e){}
+    });
+  });
+  var qs = document.getElementById('qSave');
+  if(qs) qs.addEventListener('click', function(ev){
+    ev.preventDefault(); ev.stopPropagation();
+    saveGameFile();
+  });
+})();
+/* сама арена та порожній проміжок між блоками теж працюють:
+   два швидкі дотики — пауза, довге натискання — початкове вікно */
+(function(){
+  function zone(el){
+    if(!el) return;
+    var t0 = 0, lastTap = 0, moved = false;
+    el.addEventListener('touchstart', function(ev){
+      if(ev.target && ev.target.closest && ev.target.closest('.mbtn,.qbtn,.cbtn,#asz,#overlay,#tip,#takeover')) { t0 = 0; return; }
+      t0 = Date.now(); moved = false;
+    }, {passive:true});
+    el.addEventListener('touchmove', function(){ moved = true; }, {passive:true});
+    el.addEventListener('touchend', function(ev){
+      if(!t0 || moved) { t0 = 0; return; }
+      var now = Date.now(), held = now - t0; t0 = 0;
+      var menu = document.getElementById('btnChars'), pau = document.getElementById('btnPause');
+      if(held > 700){ if(menu) menu.click(); lastTap = 0; return; }
+      if(now - lastTap < 330){ if(pau) pau.click(); lastTap = 0; return; }
+      lastTap = now;
+    }, {passive:true});
+    el.addEventListener('dblclick', function(ev){
+      if(ev.target && ev.target.closest && ev.target.closest('.mbtn,.qbtn,.cbtn,#asz,#overlay,#tip,#takeover')) return;
+      var pau = document.getElementById('btnPause'); if(pau) pau.click();
+    });
+  }
+  zone(document.getElementById('stage'));
+  zone(document.getElementById('pad'));
+})();
+(function(){
+  function bind(id, fn){
+    var e = document.getElementById(id);
+    if(!e) return;
+    var fired = 0;
+    e.addEventListener('click', function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      if(Date.now() - fired < 450) return;   // touch + click double fire
+      fired = Date.now();
+      fn();
+    });
+  }
+  bind('segLand', function(){ userLocked = true; setLayout('land', true); markLay(); lockOrient('land'); });
+  bind('segPort', function(){ userLocked = true; setLayout('port', true); markLay(); lockOrient('port'); });
+  bind('segAuto', function(){ unlockOrient(); setLayout((typeof isSqueezed === 'function' && isSqueezed()) ? 'port' : guessLayout(), true); markLay(); });
+  markLay();
+})();
+var _rsT = null, _orient = null;
+function relayout(){
+  syncView();
+  if(typeof game==='undefined' || !game) return;
+  // the phone was turned -> go back to automatic portrait / landscape
+  var o = (window.innerWidth > window.innerHeight) ? 'land' : 'port';
+  if(_orient !== null && o !== _orient) userLocked = false;
+  _orient = o;
+  markLay();
+  if(!userLocked){
+    var g = (typeof isSqueezed === 'function' && isSqueezed()) ? 'port' : guessLayout();
+    if(g !== LAYOUT){ setLayout(g, true); return; }
+  }
+  var m = labelMode();
+  if(m !== lastLabelMode){ lastLabelMode = m; buildPad(0); buildPad(1); renderPad(); refreshPadLabels(); }
+}
+window.addEventListener('resize', function(){
+  syncView();
+  if(_rsT) clearTimeout(_rsT);
+  _rsT = setTimeout(relayout, 180);
+});
+window.addEventListener('orientationchange', function(){
+  syncView();
+  if(_rsT) clearTimeout(_rsT);
+  _rsT = setTimeout(relayout, 220);
+});
+// some in-app viewers never send resize/orientationchange — watch the size ourselves
+(function(){
+  try{
+    var mq = window.matchMedia('(orientation: portrait)');
+    if(mq && mq.addEventListener) mq.addEventListener('change', function(){ syncView(); relayout(); });
+  }catch(e){}
+  var last = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
+  setInterval(function(){
+    var wh = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
+    if(wh !== last){ last = wh; syncView(); relayout(); }
+  }, 1200);
+})();
+window.addEventListener('beforeunload', setVV);
+// full-screen toggle
+(function(){
+  var bf = document.getElementById('btnFull');
+  if(!bf) return;
+  function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement; }
+  function upd(){ var on=!!fsEl(); bf.classList.toggle('on',on); refreshTopLabels(); }
+  bf.onclick = function(){
+    var el = document.documentElement;
+    try{
+      if(!fsEl()){
+        var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+        if(rq){ var q = rq.call(el); if(q && q.catch) q.catch(function(){}); }
+      } else {
+        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if(ex){ var q2 = ex.call(document); if(q2 && q2.catch) q2.catch(function(){}); }
+      }
+    }catch(e){}
+    setTimeout(upd, 60);
+  };
+  document.addEventListener('fullscreenchange', upd);
+  document.addEventListener('webkitfullscreenchange', upd);
+  upd();
+})();
+
+// ---- the fight window can be resized: drag the grip right under the arena ----
+// (a smaller fight window leaves a wider strip between the two players' buttons)
+(function(){
+  var bar = document.getElementById('asz');
+  if(!bar) return;
+  var asz = 1, drag = false, y0 = 0, v0 = 1;
+  function apply(){ document.documentElement.style.setProperty('--asz', asz.toFixed(3)); }
+  function pt(e){
+    if(e.touches && e.touches[0]) return e.touches[0];
+    if(e.changedTouches && e.changedTouches[0]) return e.changedTouches[0];
+    return e;
+  }
+  function down(e){
+    var t = pt(e); if(t.clientY == null) return;
+    drag = true; y0 = t.clientY; v0 = asz; bar.classList.add('on');
+    window.addEventListener('touchmove', move, {passive:false});
+    window.addEventListener('mousemove', move);
+    window.addEventListener('touchend', up);
+    window.addEventListener('touchcancel', up);
+    window.addEventListener('mouseup', up);
+    if(e.cancelable) e.preventDefault();
+  }
+  function move(e){
+    if(!drag) return;
+    var t = pt(e), vh = window.innerHeight || 800;
+    asz = Math.max(0.5, Math.min(2, v0 - (t.clientY - y0) / (vh * 0.6)));
+    apply();
+    if(e.cancelable) e.preventDefault();
+  }
+  function up(){
+    if(!drag) return;
+    drag = false; bar.classList.remove('on');
+    window.removeEventListener('touchmove', move);
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('touchend', up);
+    window.removeEventListener('touchcancel', up);
+    window.removeEventListener('mouseup', up);
+    syncView();
+    setTimeout(relayout, 30);
+  }
+  bar.addEventListener('touchstart', down, {passive:false});
+  bar.addEventListener('mousedown', down);
+  bar.addEventListener('dblclick', function(){ asz = 1; apply(); syncView(); });
+})();
+
+// notice handled by tipCheck()/syncView() above
+(function(){
+  var x = document.getElementById('tipX');
+  if(x) x.onclick = function(){ tipClosed = true; tipCheck(); };
+})();
+
+document.getElementById('btnTake').onclick = function(){
+  uiSel.mode = 'pvc';
+  game.setMode('pvc');
+  refreshPadLabels();
+};
+
+requestAnimationFrame(frame);
+
+// expose for testing
+window.__game = game;
+})();
+</script>
+<script>
+/* запобіжник: якщо гра чомусь не запустилася — показуємо, що робити */
+(function(){
+  setTimeout(function(){
+    if(window.__game) return;
+    var d = document.createElement('div');
+    d.setAttribute('style','position:fixed;left:0;right:0;top:0;bottom:0;z-index:9999;overflow:auto;background:#0a0b12;color:#eaf2ff;font:16px/1.5 -apple-system,\'Segoe UI\',Roboto,sans-serif;padding:18px 16px;');
+    d.innerHTML = '<h1 style="color:#f2c14e;font-size:20px;margin:0 0 10px;">Гра не запустилася</h1>' +
+      '<p style="margin:0 0 12px;">Найчастіші причини — по порядку:</p>' +
+      '<ol style="padding-left:20px;margin:0 0 12px;">' +
+      '<li style="margin-bottom:10px;"><b>Сторінку переклав Google Перекладач.</b> У перекладеній копії скрипти не виконуються — гра стає порожня. Натисніть «⋮» (меню браузера) і виберіть <b>«Показати оригінал»</b> / Show original.</li>' +
+      '<li style="margin-bottom:10px;"><b>У програмі вимкнено JavaScript.</b> Відкрийте файл у браузері <b>Chrome</b>: у переглядачі файлів натисніть файл → «Відкрити за допомогою» → Chrome.</li>' +
+      '<li style="margin-bottom:10px;"><b>Файл пошкоджено або обрізано</b> (буває, коли код пересилали як текст у чаті). Надішліть саме <b>файл</b> з розширенням .html — у грі для цього є кнопки «⬇ Зберегти файл» і «📤 Поділитися».</li>' +
+      '<li style="margin-bottom:0;"><b>Файл відкрито як текст</b> у переглядачі файлів — виберіть «Відкрити за допомогою» → Chrome.</li>' +
+      '</ol>' +
+      '<p style="margin:0;color:#9aa3bb;font-size:13px;">Якщо нічого не допомогло — надішліть мені цю картинку, я підкажу далі.</p>';
+    document.body.appendChild(d);
+  }, 3000);
+})();
+</script>
+</body>
+</html>
